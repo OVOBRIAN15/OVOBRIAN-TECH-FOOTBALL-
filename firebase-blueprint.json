@@ -1,0 +1,329 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Administrator role assignment record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "MemberAccount": {
+      "title": "MemberAccount",
+      "description": "Member directory entry for admin analytics and VIP verified status management.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 254 },
+        "authProvider": { "type": "string", "enum": ["google", "password"] },
+        "vipGranted": { "type": "boolean" },
+        "vipTierNote": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "authProvider", "vipGranted", "vipTierNote", "createdAt", "updatedAt"]
+    },
+    "AppAnnouncement": {
+      "title": "AppAnnouncement",
+      "description": "Global broadcast announcement or alert displayed to all users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "level": { "type": "string", "enum": ["info", "warning", "urgent"] },
+        "active": { "type": "boolean" },
+        "authorLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "message", "level", "active", "authorLabel", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app global, VIP, or user-targeted notification controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["all", "vip", "user"] },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "level": { "type": "string", "enum": ["info", "warning", "urgent"] },
+        "actionRoute": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "senderLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetType", "targetUid", "title", "message", "level", "actionRoute", "active", "senderLabel", "createdAt", "updatedAt"]
+    },
+    "PublicAppSettings": {
+      "title": "PublicAppSettings",
+      "description": "Admin-configurable public app links and support contact details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "telegramUrl": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "telegramHandle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "contactEmail": { "type": "string", "minLength": 1, "maxLength": 254 },
+        "contactHours": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "officeLocation": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "telegramUrl", "telegramHandle", "contactEmail", "contactHours", "officeLocation", "updatedAt"]
+    },
+    "PublicSiteContent": {
+      "title": "PublicSiteContent",
+      "description": "Admin-configurable branding, feature switches, notifications controls, and maintenance settings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "homeHeaderTitle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "telegramButtonLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "showTelegramButton": { "type": "boolean" },
+        "publicAdminContactEmail": { "type": "string", "minLength": 1, "maxLength": 254 },
+        "assistantEnabled": { "type": "boolean" },
+        "assistantTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "assistantSubtitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "commentsEnabled": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "announcementBannerEnabled": { "type": "boolean" },
+        "betSlipEnabled": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "brandName",
+        "homeHeaderTitle",
+        "telegramButtonLabel",
+        "showTelegramButton",
+        "publicAdminContactEmail",
+        "assistantEnabled",
+        "assistantTitle",
+        "assistantSubtitle",
+        "commentsEnabled",
+        "notificationsEnabled",
+        "announcementBannerEnabled",
+        "betSlipEnabled",
+        "maintenanceMode",
+        "maintenanceMessage",
+        "updatedAt"
+      ]
+    },
+    "FaqItem": {
+      "title": "FaqItem",
+      "description": "Admin-editable Frequently Asked Question entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "answer": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sortOrder": { "type": "number" },
+        "visible": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "question", "answer", "sortOrder", "visible", "updatedAt"]
+    },
+    "HomeCardConfig": {
+      "title": "HomeCardConfig",
+      "description": "Admin override for a home screen section card's title, badge, description, and visibility.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sectionTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "badge": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "description": { "type": "string", "maxLength": 300 },
+        "visible": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sectionTitle", "title", "badge", "description", "visible", "updatedAt"]
+    },
+    "PublicComment": {
+      "title": "PublicComment",
+      "description": "Public community comment with official administrator responses, pinning, and moderation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorType": { "type": "string", "enum": ["guest", "user"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "topic": { "type": "string", "enum": ["general", "tips", "match", "app"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "adminReply": { "type": "string", "maxLength": 2000 },
+        "adminRepliedBy": { "type": "string", "maxLength": 80 },
+        "pinned": { "type": "boolean" },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorType", "authorUid", "authorName", "topic", "content", "adminReply", "adminRepliedBy", "pinned", "hidden", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated per user UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 254 },
+        "authProvider": { "type": "string", "enum": ["google", "password"] },
+        "migratedFromGuest": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "authProvider", "migratedFromGuest", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Synchronized user football preferences and reminder settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "favoriteLeague": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "favoriteTeams": { "type": "array", "description": "Up to 10 favorite club names." },
+        "dismissedAccountBanner": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "favoriteLeague", "favoriteTeams", "dismissedAccountBanner", "updatedAt"]
+    },
+    "AssistantConversation": {
+      "title": "AssistantConversation",
+      "description": "Saved user conversation thread with the football assistant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "lastMessagePreview": { "type": "string", "maxLength": 240 },
+        "escalated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "title", "lastMessagePreview", "escalated", "createdAt", "updatedAt"]
+    },
+    "ConversationMessage": {
+      "title": "ConversationMessage",
+      "description": "Individual message inside a saved assistant conversation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant", "admin"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "role", "content", "createdAt"]
+    },
+    "FeedbackMessage": {
+      "title": "FeedbackMessage",
+      "description": "User comment, suggestion, problem report, question, feedback, or assistant escalation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderType": { "type": "string", "enum": ["guest", "user"] },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guestId": { "type": "string", "maxLength": 64 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "voluntaryEmail": { "type": "string", "maxLength": 254 },
+        "category": { "type": "string", "enum": ["comment", "suggestion", "problem", "question", "feedback", "assistant_escalation"] },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2500 },
+        "conversationExcerpt": { "type": "string", "maxLength": 4000 },
+        "consentGiven": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["new", "in_review", "resolved"] },
+        "emailDeliveryStatus": { "type": "string", "enum": ["pending", "sent", "failed"] },
+        "emailDeliveryError": { "type": "string", "maxLength": 300 },
+        "adminReply": { "type": "string", "maxLength": 2500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderType", "senderUid", "guestId", "senderName", "voluntaryEmail", "category", "subject", "message", "conversationExcerpt", "consentGiven", "status", "emailDeliveryStatus", "emailDeliveryError", "adminReply", "createdAt", "updatedAt"]
+    },
+    "DataDeletionRequest": {
+      "title": "DataDeletionRequest",
+      "description": "Audit record for a user's personal data deletion request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterType": { "type": "string", "enum": ["guest", "user"] },
+        "requesterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["requested", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requesterType", "requesterUid", "contactEmail", "reason", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Trusted administrator UIDs."
+    },
+    "/memberAccounts/{userId}": {
+      "schema": { "$ref": "#/entities/MemberAccount" },
+      "description": "Member directory entries with admin-controlled VIP verified status."
+    },
+    "/appAnnouncements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AppAnnouncement" },
+      "description": "Global announcements and alerts published by administrators."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "In-app notifications targeted to all users, VIP members, or individual users."
+    },
+    "/appConfig/publicSettings": {
+      "schema": { "$ref": "#/entities/PublicAppSettings" },
+      "description": "Publicly readable app links and support contact details configured by administrators."
+    },
+    "/appConfig/siteContent": {
+      "schema": { "$ref": "#/entities/PublicSiteContent" },
+      "description": "Publicly readable branding, feature controls, and maintenance settings configured by administrators."
+    },
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/FaqItem" },
+      "description": "Admin-managed FAQ entries."
+    },
+    "/homeCards/{cardId}": {
+      "schema": { "$ref": "#/entities/HomeCardConfig" },
+      "description": "Admin-managed overrides for home screen cards and section labels."
+    },
+    "/publicComments/{commentId}": {
+      "schema": { "$ref": "#/entities/PublicComment" },
+      "description": "Community comments and official administrator responses."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private PII profile per user."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Synced user preferences per user."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AssistantConversation" },
+      "description": "Saved assistant conversation threads per user."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ConversationMessage" },
+      "description": "Messages belonging to a user's assistant conversation."
+    },
+    "/feedbackMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/FeedbackMessage" },
+      "description": "Submitted user/guest feedback, problem reports, comments, and assistant escalations."
+    },
+    "/dataDeletionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/DataDeletionRequest" },
+      "description": "User requests for personal data deletion."
+    }
+  }
+}

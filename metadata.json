@@ -1,0 +1,6 @@
+{
+  "name": "OVOBRIAN TECH FOOTBALL",
+  "description": "Premium black-and-gold football analytics, daily fixtures, match statistics, and team comparison application.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

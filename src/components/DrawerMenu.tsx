@@ -1,0 +1,276 @@
+import { useMemo } from 'react';
+import {
+  Bell,
+  Bot,
+  Home,
+  MessageSquarePlus,
+  Send,
+  Shield,
+  ShieldCheck,
+  UserCircle2,
+  X,
+} from 'lucide-react';
+import { useAppAuth } from '../context/AppAuthContext';
+import { useAppPublicConfig } from '../context/AppPublicConfigContext';
+import { HOME_SECTIONS } from '../data/homeSections';
+import type { HomeCardItem, PageRoute } from '../types/football';
+
+interface DrawerMenuProps {
+  isOpen: boolean;
+  currentRoute: PageRoute;
+  onClose: () => void;
+  onNavigate: (route: PageRoute) => void;
+}
+
+export function DrawerMenu({
+  isOpen,
+  currentRoute,
+  onClose,
+  onNavigate,
+}: DrawerMenuProps) {
+  const { user, isAdmin, vipStatus } = useAppAuth();
+  const {
+    settings,
+    siteContent,
+    homeCardConfigs,
+    unreadNotifCount,
+    openNotifDrawer,
+  } = useAppPublicConfig();
+
+  const resolvedSections = useMemo(() => {
+    const configById = new Map(homeCardConfigs.map((c) => [c.id, c]));
+    return HOME_SECTIONS.map((section) => {
+      const cards: HomeCardItem[] = [];
+      let secTitle = section.title;
+      for (const baseCard of section.cards) {
+        const ov = configById.get(baseCard.id);
+        if (ov) {
+          if (!ov.visible) continue;
+          if (ov.sectionTitle) secTitle = ov.sectionTitle;
+          cards.push({
+            ...baseCard,
+            title: ov.title || baseCard.title,
+            badge: ov.badge || baseCard.badge,
+          });
+        } else {
+          cards.push(baseCard);
+        }
+      }
+      return { ...section, title: secTitle, cards };
+    }).filter((s) => s.cards.length > 0);
+  }, [homeCardConfigs]);
+
+  if (!isOpen) return null;
+
+  const handleSelect = (route: PageRoute) => {
+    onNavigate(route);
+    onClose();
+  };
+
+  const utilityItems: Array<{
+    id: PageRoute;
+    label: string;
+    badge: string;
+    icon: typeof UserCircle2;
+  }> = [
+    {
+      id: 'account',
+      label: user ? 'Account & Cloud Sync' : 'Optional Sign In / Account',
+      badge: user ? (vipStatus?.vipGranted ? 'VIP' : 'SYNCED') : 'GUEST',
+      icon: UserCircle2,
+    },
+    ...(siteContent.assistantEnabled
+      ? [
+          {
+            id: 'assistant' as PageRoute,
+            label: 'Football & App Assistant',
+            badge: 'AI',
+            icon: Bot,
+          },
+        ]
+      : []),
+    {
+      id: 'feedback',
+      label: 'Comments & Feedback',
+      badge: 'SUPPORT',
+      icon: MessageSquarePlus,
+    },
+    {
+      id: 'privacy',
+      label: 'Privacy & Data Control',
+      badge: 'DATA',
+      icon: Shield,
+    },
+    {
+      id: 'admin',
+      label: 'Administrator Dashboard',
+      badge: isAdmin ? 'ADMIN' : 'LOCKED',
+      icon: ShieldCheck,
+    },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Navigation menu"
+    >
+      <div
+        className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
+        onClick={onClose}
+      />
+
+      <aside className="relative z-10 w-[82%] max-w-[320px] h-full bg-[#080808] border-r-[1.5px] border-[#DDAA18] flex flex-col shadow-2xl">
+        <div className="px-4 py-4 border-b border-[#292929] flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[#DDAA18] font-extrabold text-sm tracking-wider uppercase leading-tight">
+              {siteContent.brandName}
+            </p>
+            <p className="text-white/60 text-[11px] font-medium mt-0.5 truncate max-w-[200px]">
+              {user ? user.displayName || user.email : 'Guest Mode · Local Storage Active'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close navigation menu"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#DDAA18] hover:bg-[#292929] transition-colors cursor-pointer"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => handleSelect('home')}
+              className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 font-bold text-sm transition-colors cursor-pointer ${
+                currentRoute === 'home'
+                  ? 'bg-[#DDAA18] text-[#080808]'
+                  : 'bg-[#292929] text-[#DDAA18] border border-[#DDAA18]/40 hover:border-[#DDAA18]'
+              }`}
+            >
+              <Home className="w-4 h-4 shrink-0" />
+              <span>Home Screen</span>
+            </button>
+
+            {siteContent.notificationsEnabled ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  openNotifDrawer();
+                }}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#292929] border border-[#DDAA18]/40 text-white/90 hover:border-[#DDAA18] flex items-center justify-between gap-2 text-[13px] font-semibold cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Bell className="w-4 h-4 text-[#DDAA18]" />
+                  <span>Notifications & Alerts</span>
+                </span>
+                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#DDAA18] text-[#080808] tabular-nums">
+                  {unreadNotifCount}
+                </span>
+              </button>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 px-1.5">
+              <span className="w-[3px] h-3.5 bg-[#DDAA18] rounded-full" />
+              <span className="text-[11px] font-extrabold text-[#DDAA18]/90 tracking-wider uppercase">
+                Account, Assistant & Support
+              </span>
+            </div>
+            <div className="space-y-1">
+              {utilityItems.map((item) => {
+                const Icon = item.icon;
+                const active = currentRoute === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelect(item.id)}
+                    className={`w-full min-h-[44px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-[13px] font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#DDAA18] text-[#080808]'
+                        : 'text-white/90 hover:bg-[#292929] hover:text-[#DDAA18]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5 min-w-0">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase shrink-0 ${
+                        active
+                          ? 'bg-[#080808] text-[#DDAA18]'
+                          : 'bg-[#292929] text-[#DDAA18] border border-[#DDAA18]/40'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {resolvedSections.map((section) => (
+            <div key={section.id} className="space-y-1.5">
+              <div className="flex items-center gap-2 px-1.5">
+                <span className="w-[3px] h-3.5 bg-[#DDAA18] rounded-full" />
+                <span className="text-[11px] font-extrabold text-[#DDAA18]/90 tracking-wider uppercase">
+                  {section.title}
+                </span>
+              </div>
+              <div className="space-y-1">
+                {section.cards.map((card) => {
+                  const active = currentRoute === card.id;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => handleSelect(card.id)}
+                      className={`w-full min-h-[44px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 text-left text-[13px] font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#DDAA18] text-[#080808]'
+                          : 'text-white/90 hover:bg-[#292929] hover:text-[#DDAA18]'
+                      }`}
+                    >
+                      <span className="truncate">{card.title}</span>
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase shrink-0 ${
+                          active
+                            ? 'bg-[#080808] text-[#DDAA18]'
+                            : 'bg-[#292929] text-[#DDAA18] border border-[#DDAA18]/40'
+                        }`}
+                      >
+                        {card.badge}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        {siteContent.showTelegramButton ? (
+          <div className="p-4 border-t border-[#292929]">
+            <a
+              href={settings.telegramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[46px] px-4 py-2.5 rounded-xl flex items-center justify-center gap-2.5 text-white font-extrabold text-xs tracking-wider uppercase bg-gradient-to-r from-[#42B874] via-[#8CB53F] to-[#DDAA18]"
+            >
+              <Send className="w-4 h-4" />
+              <span>{siteContent.telegramButtonLabel}</span>
+            </a>
+          </div>
+        ) : null}
+      </aside>
+    </div>
+  );
+}
