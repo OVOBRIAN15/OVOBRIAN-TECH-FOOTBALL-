@@ -1,35 +1,116 @@
 import { useMemo, useState } from 'react';
-import { Cloud, Lock, Wrench, X } from 'lucide-react';
+import { BellRing, Cloud, Lock, Wrench, X } from 'lucide-react';
 import { BetSlipDrawer } from './components/BetSlipDrawer';
 import { DrawerMenu } from './components/DrawerMenu';
+import { FirstSignInWelcomeModal } from './components/FirstSignInWelcomeModal';
 import { FloatingTelegramButton } from './components/FloatingTelegramButton';
 import { GlobalAnnouncementsBanner } from './components/GlobalAnnouncementsBanner';
 import { GuestMigrationModal } from './components/GuestMigrationModal';
 import { Header } from './components/Header';
 import { HomeScreen } from './components/HomeScreen';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsDrawer } from './components/NotificationsDrawer';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { VipLiveCountdownTimer } from './components/VipLiveCountdownTimer';
+import { VipRenewalBanner } from './components/VipRenewalBanner';
 import { useAppAuth } from './context/AppAuthContext';
 import { useAppPublicConfig } from './context/AppPublicConfigContext';
 import { HOME_SECTIONS } from './data/homeSections';
 import { AccountPage } from './pages/AccountPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AssistantPage } from './pages/AssistantPage';
+import { BestAnalysedMatchesPage } from './pages/BestAnalysedMatchesPage';
 import { ContactPage } from './pages/ContactPage';
 import { DailyFreeTipsPage } from './pages/DailyFreeTipsPage';
 import { FaqPage } from './pages/FaqPage';
 import { FeedbackPage } from './pages/FeedbackPage';
+import { FixedCsVipPage } from './pages/FixedCsVipPage';
+import { LiveTrackerPage } from './pages/LiveTrackerPage';
+import { MatchCenterPage } from './pages/MatchCenterPage';
 import { MatchStatisticsPage } from './pages/MatchStatisticsPage';
+import { ModelAccuracyDashboardPage } from './pages/ModelAccuracyDashboardPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { ReferralLeaderboardPage } from './pages/ReferralLeaderboardPage';
+import { TicketBuilderPage } from './pages/TicketBuilderPage';
+import { TipsterLeaderboardPage } from './pages/TipsterLeaderboardPage';
+import { VipCheckoutPage } from './pages/VipCheckoutPage';
 import { WinningHistoryPage } from './pages/WinningHistoryPage';
 import type { FootballMatch, PageRoute, TipCategory } from './types/football';
 
 const EXTRA_TITLES: Partial<Record<PageRoute, string>> = {
+  'best-matches': 'Best Analysed Matches',
+  'ticket-builder': 'Acca & Treble Builder',
+  'match-center': 'Live Match Center',
+  'model-dashboard': 'Model Accuracy & Stats',
+  'live-tracker': 'Live Scores & Momentum',
+  'tipster-leaderboard': 'Tipster Leaderboard',
+  'referral-leaderboard': 'Referral Leaderboard',
+  'vip-checkout': 'Upgrade & Checkout',
   account: 'Account & Sync',
   assistant: 'Football Assistant',
   feedback: 'Comments & Feedback',
   privacy: 'Privacy & Data',
   admin: 'Admin Dashboard',
 };
+
+const VALID_APP_ROUTES = new Set<PageRoute>([
+  'home',
+  'daily-free-tips',
+  'winning-history',
+  'faqs',
+  'sure-odds-vip',
+  'highstakers-vip',
+  'contact-us',
+  'fixed-draws-vip',
+  'fixed-cs-vip',
+  'fixed-ht-ft-vip',
+  'tycoons-vip',
+  'best-matches',
+  'ticket-builder',
+  'match-center',
+  'model-dashboard',
+  'live-tracker',
+  'tipster-leaderboard',
+  'referral-leaderboard',
+  'vip-checkout',
+  'account',
+  'assistant',
+  'feedback',
+  'privacy',
+  'admin',
+]);
+
+function getToastActionLabel(actionRoute: PageRoute): string {
+  switch (actionRoute) {
+    case 'winning-history':
+      return 'Open Matchday Results →';
+    case 'account':
+      return 'Open Account & VIP →';
+    case 'vip-checkout':
+      return 'Open Checkout →';
+    case 'referral-leaderboard':
+      return 'Open Referral Leaderboard →';
+    case 'tipster-leaderboard':
+      return 'Open Tipster Leaderboard →';
+    case 'daily-free-tips':
+      return 'Open Daily Free Tips →';
+    case 'ticket-builder':
+      return 'Open Ticket Builder →';
+    case 'match-center':
+      return 'Open Match Center →';
+    case 'live-tracker':
+      return 'Open Live Tracker →';
+    case 'sure-odds-vip':
+    case 'highstakers-vip':
+    case 'fixed-draws-vip':
+    case 'fixed-cs-vip':
+    case 'fixed-ht-ft-vip':
+    case 'tycoons-vip':
+      return 'Open VIP Room →';
+    default:
+      return 'Open Page →';
+  }
+}
 
 const VIP_PAGE_META: Partial<
   Record<PageRoute, { category: TipCategory; tagLabel: string; rightLabel: string }>
@@ -68,11 +149,15 @@ const VIP_PAGE_META: Partial<
 
 export default function App() {
   const { user, isAdmin, preferences, updatePreferences } = useAppAuth();
-  const { siteContent, homeCardConfigs } = useAppPublicConfig();
+  const { siteContent, homeCardConfigs, popupToast, dismissPopupToast } = useAppPublicConfig();
   const [route, setRoute] = useState<PageRoute>('home');
   const [menuOpen, setMenuOpen] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const [selectedMatch, setSelectedMatch] = useState<FootballMatch | null>(null);
+  const [matchCenterTarget, setMatchCenterTarget] = useState<{
+    leagueCode: string;
+    eventId: string;
+  } | null>(null);
 
   const activeCard = useMemo(() => {
     const override = homeCardConfigs.find((c) => c.id === route);
@@ -98,7 +183,14 @@ export default function App() {
   const isDailyFreeTips = !selectedMatch && route === 'daily-free-tips';
   const vipMeta = !selectedMatch ? VIP_PAGE_META[route] : undefined;
   const isGreenTipsScreen = isDailyFreeTips || Boolean(vipMeta);
-  const isFootballDataPage = Boolean(selectedMatch) || route === 'winning-history';
+  const isFootballDataPage =
+    Boolean(selectedMatch) ||
+    route === 'winning-history' ||
+    route === 'best-matches' ||
+    route === 'ticket-builder' ||
+    route === 'match-center' ||
+    route === 'model-dashboard' ||
+    route === 'live-tracker';
   const headerTitle = selectedMatch
     ? `${selectedMatch.home.team.shortName} vs ${selectedMatch.away.team.shortName}`
     : activeCard?.title || EXTRA_TITLES[route] || siteContent.homeHeaderTitle;
@@ -116,7 +208,7 @@ export default function App() {
     route !== 'admin';
 
   return (
-    <div className="min-h-screen bg-[#080808] text-white flex flex-col">
+    <div className="app-root-shell min-h-screen bg-[#080808] text-white flex flex-col pb-16 md:pb-0">
       <Header
         isHome={isHome}
         title={headerTitle}
@@ -151,6 +243,54 @@ export default function App() {
       />
 
       <GuestMigrationModal />
+
+      <FirstSignInWelcomeModal
+        onOpenAccount={() => {
+          setSelectedMatch(null);
+          handleNavigate('account');
+        }}
+      />
+
+      {popupToast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-1.5rem)] max-w-md bg-[#161616] border-2 border-[#DDAA18] rounded-2xl p-3.5 shadow-2xl flex items-start gap-3"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#DDAA18] flex items-center justify-center shrink-0">
+            <BellRing className="w-5 h-5 text-[#080808]" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#DDAA18]">
+              {popupToast.title}
+            </p>
+            <p className="text-xs text-white/90 leading-snug">{popupToast.message}</p>
+            {popupToast.actionRoute &&
+            VALID_APP_ROUTES.has(popupToast.actionRoute as PageRoute) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = popupToast.actionRoute as PageRoute;
+                  dismissPopupToast();
+                  setSelectedMatch(null);
+                  handleNavigate(target);
+                }}
+                className="text-[11px] font-extrabold text-[#42B874] uppercase hover:underline cursor-pointer"
+              >
+                {getToastActionLabel(popupToast.actionRoute as PageRoute)}
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={dismissPopupToast}
+            aria-label="Close notification pop-up"
+            className="min-w-[32px] min-h-[32px] rounded-lg flex items-center justify-center text-white/60 hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      ) : null}
 
       {siteContent.maintenanceMode && isAdmin && route !== 'admin' ? (
         <div className="bg-[#DDAA18] text-[#080808] px-3 py-1.5 text-center text-xs font-extrabold uppercase tracking-wider">
@@ -187,18 +327,51 @@ export default function App() {
         </main>
       ) : isHome ? (
         <HomeScreen onNavigate={handleNavigate} />
+      ) : !selectedMatch && route === 'fixed-cs-vip' ? (
+        <>
+          <VipLiveCountdownTimer
+            variant="sticky-bar"
+            onExtend={() => handleNavigate('vip-checkout')}
+          />
+          <FixedCsVipPage
+            refreshToken={refreshToken}
+            onInspectMatch={handleOpenStats}
+            onOpenCheckout={() => handleNavigate('vip-checkout')}
+          />
+        </>
       ) : isGreenTipsScreen ? (
-        <DailyFreeTipsPage
-          key={vipMeta?.category ?? 'daily-free-tips'}
-          refreshToken={refreshToken}
-          onInspectMatch={handleOpenStats}
-          category={vipMeta?.category ?? 'daily-free-tips'}
-          tagLabel={vipMeta?.tagLabel ?? 'Free Tip'}
-          rightLabel={vipMeta?.rightLabel ?? 'FREE TIPS'}
-        />
+        <>
+          {vipMeta ? (
+            <VipLiveCountdownTimer
+              variant="sticky-bar"
+              onExtend={() => handleNavigate('vip-checkout')}
+            />
+          ) : null}
+          <DailyFreeTipsPage
+            key={vipMeta?.category ?? 'daily-free-tips'}
+            refreshToken={refreshToken}
+            onInspectMatch={handleOpenStats}
+            onOpenLiveTracker={() => handleNavigate('live-tracker')}
+            onOpenTipsters={() => handleNavigate('tipster-leaderboard')}
+            onOpenTicketBuilder={() => handleNavigate('ticket-builder')}
+            onOpenCheckout={() => handleNavigate('vip-checkout')}
+            category={vipMeta?.category ?? 'daily-free-tips'}
+            tagLabel={vipMeta?.tagLabel ?? 'Free Tip'}
+            rightLabel={vipMeta?.rightLabel ?? 'FREE TIPS'}
+          />
+        </>
       ) : (
         <main className="max-w-5xl w-full mx-auto px-3.5 sm:px-6 pt-3 pb-28 flex-1">
           {route !== 'admin' ? <GlobalAnnouncementsBanner compact /> : null}
+          {route !== 'admin' && route !== 'account' && route !== 'vip-checkout' ? (
+            <VipRenewalBanner
+              compact
+              onRenew={() => {
+                setSelectedMatch(null);
+                handleNavigate('vip-checkout');
+              }}
+            />
+          ) : null}
           {showOptionalAccountReminder ? (
             <div className="mb-4 bg-[#292929] border border-[#DDAA18]/60 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -242,6 +415,62 @@ export default function App() {
             />
           ) : null}
 
+          {!selectedMatch && route === 'best-matches' ? (
+            <BestAnalysedMatchesPage
+              refreshToken={refreshToken}
+              onInspectMatch={handleOpenStats}
+            />
+          ) : null}
+
+          {!selectedMatch && route === 'ticket-builder' ? (
+            <TicketBuilderPage
+              refreshToken={refreshToken}
+              onOpenStats={handleOpenStats}
+              onNavigate={handleNavigate}
+            />
+          ) : null}
+
+          {!selectedMatch && route === 'model-dashboard' ? (
+            <ModelAccuracyDashboardPage
+              refreshToken={refreshToken}
+              onNavigate={handleNavigate}
+            />
+          ) : null}
+
+          {!selectedMatch && route === 'match-center' ? (
+            <MatchCenterPage
+              refreshToken={refreshToken}
+              initialTarget={matchCenterTarget}
+              onOpenStats={handleOpenStats}
+            />
+          ) : null}
+
+          {!selectedMatch && route === 'live-tracker' ? (
+            <LiveTrackerPage
+              refreshToken={refreshToken}
+              onInspectMatch={handleOpenStats}
+              onOpenMatchCenter={(match) => {
+                setSelectedMatch(null);
+                setMatchCenterTarget(
+                  match ? { leagueCode: match.leagueCode, eventId: match.id } : null,
+                );
+                handleNavigate('match-center');
+              }}
+            />
+          ) : null}
+
+          {!selectedMatch && route === 'tipster-leaderboard' ? (
+            <TipsterLeaderboardPage />
+          ) : null}
+
+          {!selectedMatch && route === 'referral-leaderboard' ? (
+            <ReferralLeaderboardPage onNavigate={handleNavigate} />
+          ) : null}
+
+          {!selectedMatch && route === 'vip-checkout' ? (
+            <VipCheckoutPage onNavigate={handleNavigate} />
+          ) : null}
+
           {!selectedMatch && route === 'faqs' ? <FaqPage /> : null}
 
           {!selectedMatch && route === 'contact-us' ? (
@@ -268,6 +497,17 @@ export default function App() {
 
       {isHome && !isBlockedByMaintenance ? <FloatingTelegramButton /> : null}
       {!isBlockedByMaintenance ? <BetSlipDrawer hideFloatingBar={isHome} /> : null}
+      {!isBlockedByMaintenance ? (
+        <MobileBottomNav
+          currentRoute={route}
+          hasSelectedMatch={Boolean(selectedMatch)}
+          onNavigate={(next) => {
+            setSelectedMatch(null);
+            handleNavigate(next);
+          }}
+        />
+      ) : null}
+      <OfflineIndicator />
     </div>
   );
 }

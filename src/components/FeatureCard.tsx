@@ -1,12 +1,16 @@
 import {
+  Activity,
   BadgeCheck,
   Clock,
   Crown,
   HelpCircle,
   History,
   Lock,
+  Radio,
   Send,
+  Target,
   TrendingUp,
+  Trophy,
 } from 'lucide-react';
 import type { HomeCardItem, HomeIconKey } from '../types/football';
 
@@ -69,6 +73,14 @@ function renderCardIcon(icon: HomeIconKey) {
       return <Clock className={iconClass} />;
     case 'crown':
       return <Crown className={iconClass} />;
+    case 'target':
+      return <Target className={iconClass} />;
+    case 'activity':
+      return <Activity className={iconClass} />;
+    case 'radio':
+      return <Radio className={iconClass} />;
+    case 'trophy':
+      return <Trophy className={iconClass} />;
   }
 }
 
@@ -78,17 +90,17 @@ export function FeatureCard({ item, onSelect, className = '' }: FeatureCardProps
       type="button"
       onClick={() => onSelect(item.id)}
       aria-label={`${item.title} (${item.badge})`}
-      className={`group w-full min-h-[146px] sm:min-h-[172px] bg-[#292929] hover:bg-[#323232] active:scale-[0.97] border-[1.5px] border-[#DDAA18] rounded-[18px] px-2 py-3 sm:px-4 sm:py-4 flex flex-col items-center justify-between gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDAA18] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] cursor-pointer ${className}`}
+      className={`group w-full min-h-[144px] sm:min-h-[172px] bg-[#292929] hover:bg-[#323232] active:scale-[0.97] border-[1.5px] border-[#DDAA18] rounded-[18px] px-1.5 py-2.5 sm:px-4 sm:py-4 flex flex-col items-center justify-between gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDAA18] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] cursor-pointer ${className}`}
     >
-      <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#DDAA18] rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+      <div className="w-11 h-11 sm:w-14 sm:h-14 bg-[#DDAA18] rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
         {renderCardIcon(item.icon)}
       </div>
 
-      <span className="text-[#DDAA18] font-bold text-[12px] sm:text-sm text-center leading-[1.2] tracking-tight flex items-center justify-center min-h-[30px] sm:min-h-[36px] px-0.5">
+      <span className="text-[#DDAA18] font-bold text-[11px] sm:text-sm text-center leading-[1.25] tracking-tight flex items-center justify-center min-h-[30px] sm:min-h-[36px] px-0.5 break-words w-full">
         {item.title}
       </span>
 
-      <span className="bg-[#DDAA18] text-[#080808] font-extrabold text-[10px] sm:text-[11px] tracking-wider uppercase px-3.5 py-0.5 rounded-full min-w-[54px] text-center leading-tight">
+      <span className="bg-[#DDAA18] text-[#080808] font-extrabold text-[9.5px] sm:text-[11px] tracking-wider uppercase px-2.5 sm:px-3.5 py-0.5 rounded-full min-w-[50px] text-center leading-tight whitespace-nowrap">
         {item.badge}
       </span>
     </button>

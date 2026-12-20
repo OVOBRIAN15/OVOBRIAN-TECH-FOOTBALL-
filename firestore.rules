@@ -46,7 +46,11 @@ service cloud.firestore {
 
     function isValidMemberAccount(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'authProvider', 'vipGranted', 'vipTierNote', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'email', 'authProvider', 'vipGranted', 'vipTierNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'authProvider', 'vipGranted', 'vipTierNote',
+          'vipExpiresAtIso', 'referralCode', 'referralsCount', 'referralBonusDaysEarned',
+          'createdAt', 'updatedAt'
+        ])
         && data.uid == userId
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
@@ -54,6 +58,10 @@ service cloud.firestore {
         && data.authProvider in ['google', 'password']
         && data.vipGranted is bool
         && data.vipTierNote is string && data.vipTierNote.size() <= 200
+        && (!('vipExpiresAtIso' in data) || (data.vipExpiresAtIso is string && data.vipExpiresAtIso.size() <= 64))
+        && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 24))
+        && (!('referralsCount' in data) || (data.referralsCount is number && data.referralsCount >= 0 && data.referralsCount <= 10000))
+        && (!('referralBonusDaysEarned' in data) || (data.referralBonusDaysEarned is number && data.referralBonusDaysEarned >= 0 && data.referralBonusDaysEarned <= 10000))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -72,9 +80,37 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAppNotification(data, notifId) {
+      return data.keys().hasAll([
+          'id', 'targetType', 'targetUid', 'title', 'message', 'level',
+          'actionRoute', 'active', 'senderLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'targetType', 'targetUid', 'title', 'message', 'level',
+          'actionRoute', 'active', 'senderLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.id == notifId
+        && isValidId(data.id)
+        && data.targetType in ['all', 'vip', 'user']
+        && isValidId(data.targetUid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 600
+        && data.level in ['info', 'warning', 'urgent']
+        && data.actionRoute is string && data.actionRoute.size() <= 40
+        && data.active is bool
+        && data.senderLabel is string && data.senderLabel.size() >= 1 && data.senderLabel.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidPublicAppSettings(data, settingId) {
       return data.keys().hasAll(['id', 'telegramUrl', 'telegramHandle', 'contactEmail', 'contactHours', 'officeLocation', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'telegramUrl', 'telegramHandle', 'contactEmail', 'contactHours', 'officeLocation', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'telegramUrl', 'telegramHandle', 'contactEmail', 'contactHours', 'officeLocation',
+          'mtnMomoNumber', 'airtelMoneyNumber', 'mtnAccountName', 'airtelAccountName', 'momoAccountName',
+          'vipDailyUgx', 'vipWeeklyUgx', 'vipMonthlyUgx', 'vipLifetimeUgx',
+          'memberEmailReceiptsEnabled', 'referralBonusDays', 'updatedAt'
+        ])
         && data.id == settingId
         && isValidId(data.id)
         && data.telegramUrl is string && data.telegramUrl.size() >= 1 && data.telegramUrl.size() <= 300
@@ -82,6 +118,98 @@ service cloud.firestore {
         && data.contactEmail is string && data.contactEmail.size() >= 1 && data.contactEmail.size() <= 254
         && data.contactHours is string && data.contactHours.size() >= 1 && data.contactHours.size() <= 120
         && data.officeLocation is string && data.officeLocation.size() >= 1 && data.officeLocation.size() <= 160
+        && (!('mtnMomoNumber' in data) || (data.mtnMomoNumber is string && data.mtnMomoNumber.size() <= 32))
+        && (!('airtelMoneyNumber' in data) || (data.airtelMoneyNumber is string && data.airtelMoneyNumber.size() <= 32))
+        && (!('mtnAccountName' in data) || (data.mtnAccountName is string && data.mtnAccountName.size() <= 80))
+        && (!('airtelAccountName' in data) || (data.airtelAccountName is string && data.airtelAccountName.size() <= 80))
+        && (!('momoAccountName' in data) || (data.momoAccountName is string && data.momoAccountName.size() <= 80))
+        && (!('vipDailyUgx' in data) || (data.vipDailyUgx is number && data.vipDailyUgx >= 1000 && data.vipDailyUgx <= 5000000))
+        && (!('vipWeeklyUgx' in data) || (data.vipWeeklyUgx is number && data.vipWeeklyUgx >= 1000 && data.vipWeeklyUgx <= 5000000))
+        && (!('vipMonthlyUgx' in data) || (data.vipMonthlyUgx is number && data.vipMonthlyUgx >= 1000 && data.vipMonthlyUgx <= 5000000))
+        && (!('vipLifetimeUgx' in data) || (data.vipLifetimeUgx is number && data.vipLifetimeUgx >= 1000 && data.vipLifetimeUgx <= 5000000))
+        && (!('memberEmailReceiptsEnabled' in data) || data.memberEmailReceiptsEnabled is bool)
+        && (!('referralBonusDays' in data) || (data.referralBonusDays is number && data.referralBonusDays >= 0 && data.referralBonusDays <= 30))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicSiteContent(data, settingId) {
+      return data.keys().hasAll([
+          'id', 'brandName', 'homeHeaderTitle', 'telegramButtonLabel', 'showTelegramButton',
+          'publicAdminContactEmail', 'assistantEnabled', 'assistantTitle', 'assistantSubtitle',
+          'commentsEnabled', 'notificationsEnabled', 'announcementBannerEnabled',
+          'betSlipEnabled', 'maintenanceMode', 'maintenanceMessage', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'brandName', 'homeHeaderTitle', 'telegramButtonLabel', 'showTelegramButton',
+          'publicAdminContactEmail', 'assistantEnabled', 'assistantTitle', 'assistantSubtitle',
+          'commentsEnabled', 'notificationsEnabled', 'announcementBannerEnabled',
+          'betSlipEnabled', 'maintenanceMode', 'maintenanceMessage', 'updatedAt'
+        ])
+        && data.id == settingId
+        && isValidId(data.id)
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 120
+        && data.homeHeaderTitle is string && data.homeHeaderTitle.size() >= 1 && data.homeHeaderTitle.size() <= 60
+        && data.telegramButtonLabel is string && data.telegramButtonLabel.size() >= 1 && data.telegramButtonLabel.size() <= 60
+        && data.showTelegramButton is bool
+        && data.publicAdminContactEmail is string && data.publicAdminContactEmail.size() >= 1 && data.publicAdminContactEmail.size() <= 254
+        && data.assistantEnabled is bool
+        && data.assistantTitle is string && data.assistantTitle.size() >= 1 && data.assistantTitle.size() <= 120
+        && data.assistantSubtitle is string && data.assistantSubtitle.size() >= 1 && data.assistantSubtitle.size() <= 200
+        && data.commentsEnabled is bool
+        && data.notificationsEnabled is bool
+        && data.announcementBannerEnabled is bool
+        && data.betSlipEnabled is bool
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() >= 1 && data.maintenanceMessage.size() <= 400
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFaqItem(data, faqId) {
+      return data.keys().hasAll(['id', 'question', 'answer', 'sortOrder', 'visible', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'question', 'answer', 'sortOrder', 'visible', 'updatedAt'])
+        && data.id == faqId
+        && isValidId(data.id)
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 240
+        && data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 2000
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 9999
+        && data.visible is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHomeCardConfig(data, cardId) {
+      return data.keys().hasAll(['id', 'sectionTitle', 'title', 'badge', 'description', 'visible', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'sectionTitle', 'title', 'badge', 'description', 'visible', 'updatedAt'])
+        && data.id == cardId
+        && isValidId(data.id)
+        && data.sectionTitle is string && data.sectionTitle.size() >= 1 && data.sectionTitle.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 30
+        && data.description is string && data.description.size() <= 300
+        && data.visible is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicComment(data, commentId) {
+      return data.keys().hasAll([
+          'id', 'authorType', 'authorUid', 'authorName', 'topic', 'content',
+          'adminReply', 'adminRepliedBy', 'pinned', 'hidden', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorType', 'authorUid', 'authorName', 'topic', 'content',
+          'adminReply', 'adminRepliedBy', 'pinned', 'hidden', 'createdAt', 'updatedAt'
+        ])
+        && data.id == commentId
+        && isValidId(data.id)
+        && data.authorType in ['guest', 'user']
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.topic in ['general', 'tips', 'match', 'app']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 1500
+        && data.adminReply is string && data.adminReply.size() <= 2000
+        && data.adminRepliedBy is string && data.adminRepliedBy.size() <= 80
+        && data.pinned is bool
+        && data.hidden is bool
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -187,6 +315,239 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidSlipLegMap(leg) {
+      return leg is map
+        && leg.keys().hasAll([
+          'key', 'matchId', 'leagueCode', 'leagueName', 'category',
+          'categoryLabel', 'homeName', 'awayName', 'date', 'tip', 'odd', 'confidence'
+        ])
+        && leg.keys().hasOnly([
+          'key', 'matchId', 'leagueCode', 'leagueName', 'category',
+          'categoryLabel', 'homeName', 'awayName', 'date', 'tip', 'odd', 'confidence',
+          'marketKind', 'outcome', 'finalScore'
+        ])
+        && leg.key is string && leg.key.size() >= 1 && leg.key.size() <= 120
+        && leg.matchId is string && leg.matchId.size() >= 1 && leg.matchId.size() <= 64
+        && leg.leagueCode is string && leg.leagueCode.size() >= 1 && leg.leagueCode.size() <= 32
+        && leg.leagueName is string && leg.leagueName.size() >= 1 && leg.leagueName.size() <= 80
+        && leg.category is string && leg.category.size() >= 1 && leg.category.size() <= 40
+        && leg.categoryLabel is string && leg.categoryLabel.size() >= 1 && leg.categoryLabel.size() <= 40
+        && leg.homeName is string && leg.homeName.size() >= 1 && leg.homeName.size() <= 80
+        && leg.awayName is string && leg.awayName.size() >= 1 && leg.awayName.size() <= 80
+        && leg.date is string && leg.date.size() <= 64
+        && leg.tip is string && leg.tip.size() >= 1 && leg.tip.size() <= 80
+        && leg.odd is string && leg.odd.size() >= 1 && leg.odd.size() <= 16
+        && leg.confidence is number && leg.confidence >= 0 && leg.confidence <= 100;
+    }
+
+    function isValidBookmakerCode(data, codeId) {
+      return data.keys().hasAll([
+          'id', 'bookmakerId', 'bookmakerName', 'bookingCode', 'category',
+          'title', 'totalOdds', 'legsCount', 'legs', 'notes', 'active', 'authorLabel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'bookmakerId', 'bookmakerName', 'bookingCode', 'category',
+          'title', 'totalOdds', 'legsCount', 'legs', 'notes', 'active', 'authorLabel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == codeId
+        && isValidId(data.id)
+        && data.bookmakerId in ['betpawa', 'fortebet', 'gsb', 'kagwirawo', '1xbet', 'bongobongo']
+        && data.bookmakerName is string && data.bookmakerName.size() >= 1 && data.bookmakerName.size() <= 60
+        && data.bookingCode is string && data.bookingCode.size() >= 1 && data.bookingCode.size() <= 40
+        && data.category in [
+          'daily-free-tips', 'sure-odds-vip', 'highstakers-vip', 'fixed-draws-vip',
+          'fixed-cs-vip', 'fixed-ht-ft-vip', 'tycoons-vip', 'best-matches', 'all'
+        ]
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.totalOdds is string && data.totalOdds.size() >= 1 && data.totalOdds.size() <= 20
+        && data.legsCount is number && data.legsCount >= 1 && data.legsCount <= 20
+        && data.legs is list
+        && data.legs.size() >= 1 && data.legs.size() <= 20
+        && isValidSlipLegMap(data.legs[0])
+        && data.notes is string && data.notes.size() <= 240
+        && data.active is bool
+        && data.authorLabel is string && data.authorLabel.size() >= 1 && data.authorLabel.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedSlip(data, slipCode) {
+      return data.keys().hasAll([
+          'code', 'creatorType', 'creatorUid', 'bookmakerId', 'title',
+          'legsCount', 'combinedOdds', 'legs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'creatorType', 'creatorUid', 'authorLabel', 'bookmakerId', 'title',
+          'legsCount', 'combinedOdds', 'legs', 'isPublic', 'upvotes', 'createdAt'
+        ])
+        && data.code == slipCode
+        && isValidId(data.code)
+        && data.code.size() >= 6 && data.code.size() <= 24
+        && data.creatorType in ['guest', 'user']
+        && isValidId(data.creatorUid)
+        && (!('authorLabel' in data) || (data.authorLabel is string && data.authorLabel.size() <= 50))
+        && data.bookmakerId in ['all', 'betpawa', 'fortebet', 'gsb', 'kagwirawo', '1xbet', 'bongobongo']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.legsCount is number && data.legsCount >= 1 && data.legsCount <= 15
+        && data.combinedOdds is string && data.combinedOdds.size() >= 1 && data.combinedOdds.size() <= 20
+        && data.legs is list
+        && data.legs.size() >= 1 && data.legs.size() <= 15
+        && isValidSlipLegMap(data.legs[0])
+        && (!('isPublic' in data) || data.isPublic is bool)
+        && (!('upvotes' in data) || (data.upvotes is number && data.upvotes >= 0 && data.upvotes <= 1000000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedSlip(data, userId, slipId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'title', 'bookmakerId', 'stakeUgx', 'combinedOdds',
+          'potentialPayoutUgx', 'legsCount', 'legs', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'title', 'bookmakerId', 'stakeUgx', 'combinedOdds',
+          'potentialPayoutUgx', 'legsCount', 'legs', 'status', 'settledAtIso',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.id == slipId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.bookmakerId in ['betpawa', 'fortebet', 'gsb', 'kagwirawo', '1xbet', 'bongobongo']
+        && data.stakeUgx is number && data.stakeUgx >= 0 && data.stakeUgx <= 50000000
+        && data.combinedOdds is string && data.combinedOdds.size() >= 1 && data.combinedOdds.size() <= 20
+        && data.potentialPayoutUgx is number && data.potentialPayoutUgx >= 0
+        && data.legsCount is number && data.legsCount >= 1 && data.legsCount <= 20
+        && data.legs is list && data.legs.size() >= 1 && data.legs.size() <= 20
+        && isValidSlipLegMap(data.legs[0])
+        && data.status in ['pending', 'won', 'lost']
+        && (!('settledAtIso' in data) || (data.settledAtIso is string && data.settledAtIso.size() <= 64))
+        && (!('createdAtIso' in data) || (data.createdAtIso is string && data.createdAtIso.size() <= 64))
+        && (!('updatedAtIso' in data) || (data.updatedAtIso is string && data.updatedAtIso.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTipsterPick(data, pickId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'authorName', 'matchId', 'leagueCode', 'leagueName',
+          'homeName', 'awayName', 'matchDateIso', 'tip', 'odd', 'confidence',
+          'outcome', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'authorName', 'matchId', 'leagueCode', 'leagueName',
+          'homeName', 'awayName', 'matchDateIso', 'tip', 'odd', 'confidence',
+          'outcome', 'finalScore', 'createdAtIso', 'createdAt'
+        ])
+        && data.id == pickId
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50
+        && data.matchId is string && data.matchId.size() >= 1 && data.matchId.size() <= 64
+        && data.leagueCode is string && data.leagueCode.size() >= 1 && data.leagueCode.size() <= 32
+        && data.leagueName is string && data.leagueName.size() >= 1 && data.leagueName.size() <= 80
+        && data.homeName is string && data.homeName.size() >= 1 && data.homeName.size() <= 80
+        && data.awayName is string && data.awayName.size() >= 1 && data.awayName.size() <= 80
+        && data.matchDateIso is string && data.matchDateIso.size() <= 64
+        && data.tip is string && data.tip.size() >= 1 && data.tip.size() <= 80
+        && data.odd is string && data.odd.size() >= 1 && data.odd.size() <= 16
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 100
+        && data.outcome in ['pending', 'won', 'lost']
+        && (!('finalScore' in data) || (data.finalScore is string && data.finalScore.size() <= 24))
+        && (!('createdAtIso' in data) || (data.createdAtIso is string && data.createdAtIso.size() <= 64))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVipPaymentRequest(data, reqId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'userName', 'userEmail', 'planId', 'planLabel',
+          'durationDays', 'amountUgx', 'network', 'payerPhone', 'transactionId',
+          'notes', 'status', 'adminNote', 'expiresAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'userName', 'userEmail', 'planId', 'planLabel',
+          'durationDays', 'amountUgx', 'network', 'payerPhone', 'transactionId',
+          'notes', 'status', 'adminNote', 'expiresAtIso',
+          'referralCodeUsed', 'referralRewarded', 'createdAt', 'updatedAt'
+        ])
+        && data.id == reqId
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && data.userEmail is string && data.userEmail.size() <= 254
+        && data.planId in ['daily', 'weekly', 'monthly', 'lifetime']
+        && data.planLabel is string && data.planLabel.size() >= 1 && data.planLabel.size() <= 80
+        && data.durationDays is number
+        && (
+          (data.planId == 'lifetime' && data.durationDays == 0)
+          || (data.planId != 'lifetime' && data.durationDays >= 1 && data.durationDays <= 365)
+        )
+        && data.amountUgx is number && data.amountUgx >= 1000 && data.amountUgx <= 5000000
+        && data.network in ['mtn', 'airtel']
+        && data.payerPhone is string && data.payerPhone.size() >= 6 && data.payerPhone.size() <= 32
+        && data.transactionId is string && data.transactionId.size() >= 4 && data.transactionId.size() <= 64
+        && data.notes is string && data.notes.size() <= 240
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.adminNote is string && data.adminNote.size() <= 240
+        && data.expiresAtIso is string && data.expiresAtIso.size() <= 64
+        && (!('referralCodeUsed' in data) || (data.referralCodeUsed is string && data.referralCodeUsed.size() <= 24))
+        && (!('referralRewarded' in data) || data.referralRewarded is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReferralLeaderboardEntry(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'referralCode', 'referralsCount', 'referralBonusDaysEarned', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'referralCode', 'referralsCount',
+          'referralBonusDaysEarned', 'milestoneBonusDaysEarned', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.referralCode is string && data.referralCode.size() >= 1 && data.referralCode.size() <= 24
+        && data.referralsCount is number && data.referralsCount >= 0 && data.referralsCount <= 10000
+        && data.referralBonusDaysEarned is number && data.referralBonusDaysEarned >= 0 && data.referralBonusDaysEarned <= 10000
+        && (!('milestoneBonusDaysEarned' in data) || (data.milestoneBonusDaysEarned is number && data.milestoneBonusDaysEarned >= 0 && data.milestoneBonusDaysEarned <= 10000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromoCode(data, codeId) {
+      return data.keys().hasAll(['code', 'discountPercent', 'active', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'discountPercent', 'active', 'note', 'createdAt', 'updatedAt'])
+        && data.code == codeId
+        && data.code is string && data.code.size() >= 3 && data.code.size() <= 24
+        && data.code.matches('^[A-Z0-9_\\-]+$')
+        && data.discountPercent is number && data.discountPercent >= 1 && data.discountPercent <= 90
+        && data.active is bool
+        && data.note is string && data.note.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchChatMessage(data, msgId) {
+      return data.keys().hasAll([
+          'id', 'roomId', 'authorType', 'authorUid', 'authorName', 'isVip', 'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'roomId', 'authorType', 'authorUid', 'authorName', 'isVip', 'text', 'createdAt'
+        ])
+        && data.id == msgId
+        && isValidId(data.id)
+        && data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 64
+        && data.roomId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorType in ['guest', 'user']
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+        && data.isVip is bool
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 360
+        && data.createdAt is timestamp;
+    }
+
     // Startup connection check document (read-only)
     match /test/connection {
       allow get: if true;
@@ -207,6 +568,9 @@ service cloud.firestore {
         && isValidMemberAccount(incoming(), userId)
         && incoming().vipGranted == false
         && incoming().vipTierNote == ''
+        && (!('vipExpiresAtIso' in incoming()) || incoming().vipExpiresAtIso == '')
+        && (!('referralsCount' in incoming()) || incoming().referralsCount == 0)
+        && (!('referralBonusDaysEarned' in incoming()) || incoming().referralBonusDaysEarned == 0)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
@@ -215,8 +579,13 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['vipGranted', 'vipTierNote', 'updatedAt']))
-          || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'authProvider', 'updatedAt']))
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'email', 'vipGranted', 'vipTierNote', 'vipExpiresAtIso',
+            'referralCode', 'referralsCount', 'referralBonusDaysEarned', 'updatedAt'
+          ]))
+          || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'email', 'authProvider', 'referralCode', 'updatedAt'
+          ]))
         );
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
     }
@@ -239,20 +608,145 @@ service cloud.firestore {
       allow delete: if isValidId(announcementId) && isAdmin();
     }
 
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (
+        isAdmin()
+        || (
+          existing().active == true
+          && (
+            existing().targetType == 'all'
+            || (isSignedIn() && existing().targetUid == request.auth.uid)
+            || (isSignedIn() && existing().targetType == 'vip'
+                && get(/databases/$(database)/documents/memberAccounts/$(request.auth.uid)).data.vipGranted == true)
+          )
+        )
+      );
+      allow list: if isAdmin()
+        || (
+          resource.data.active == true
+          && (
+            resource.data.targetType == 'all'
+            || (isSignedIn() && resource.data.targetUid == request.auth.uid)
+            || (isSignedIn() && resource.data.targetType == 'vip'
+                && get(/databases/$(database)/documents/memberAccounts/$(request.auth.uid)).data.vipGranted == true)
+          )
+        );
+      allow create: if isValidId(notifId)
+        && isAdmin()
+        && isValidAppNotification(incoming(), notifId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(notifId)
+        && isAdmin()
+        && isValidAppNotification(incoming(), notifId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['targetType', 'targetUid', 'title', 'message', 'level', 'actionRoute', 'active', 'senderLabel', 'updatedAt']);
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+
     match /appConfig/{settingId} {
-      allow get: if isValidId(settingId) && settingId == 'publicSettings';
+      allow get: if isValidId(settingId) && (settingId == 'publicSettings' || settingId == 'siteContent');
       allow list: if isAdmin();
       allow create: if isValidId(settingId)
         && isAdmin()
-        && isValidPublicAppSettings(incoming(), settingId)
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          (settingId == 'publicSettings' && isValidPublicAppSettings(incoming(), settingId))
+          || (settingId == 'siteContent' && isValidPublicSiteContent(incoming(), settingId))
+        );
       allow update: if isValidId(settingId)
         && isAdmin()
-        && isValidPublicAppSettings(incoming(), settingId)
         && incoming().id == existing().id
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['telegramUrl', 'telegramHandle', 'contactEmail', 'contactHours', 'officeLocation', 'updatedAt']);
+        && (
+          (
+            settingId == 'publicSettings'
+            && isValidPublicAppSettings(incoming(), settingId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'telegramUrl', 'telegramHandle', 'contactEmail', 'contactHours', 'officeLocation',
+              'mtnMomoNumber', 'airtelMoneyNumber', 'mtnAccountName', 'airtelAccountName', 'momoAccountName',
+              'vipDailyUgx', 'vipWeeklyUgx', 'vipMonthlyUgx', 'vipLifetimeUgx',
+              'memberEmailReceiptsEnabled', 'referralBonusDays', 'updatedAt'
+            ])
+          )
+          || (
+            settingId == 'siteContent'
+            && isValidPublicSiteContent(incoming(), settingId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'brandName', 'homeHeaderTitle', 'telegramButtonLabel', 'showTelegramButton',
+              'publicAdminContactEmail', 'assistantEnabled', 'assistantTitle', 'assistantSubtitle',
+              'commentsEnabled', 'notificationsEnabled', 'announcementBannerEnabled',
+              'betSlipEnabled', 'maintenanceMode', 'maintenanceMessage', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId) && (existing().visible == true || isAdmin());
+      allow list: if resource.data.visible == true || isAdmin();
+      allow create: if isValidId(faqId)
+        && isAdmin()
+        && isValidFaqItem(incoming(), faqId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(faqId)
+        && isAdmin()
+        && isValidFaqItem(incoming(), faqId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['question', 'answer', 'sortOrder', 'visible', 'updatedAt']);
+      allow delete: if isValidId(faqId) && isAdmin();
+    }
+
+    match /homeCards/{cardId} {
+      allow get: if isValidId(cardId) && (existing().visible == true || isAdmin());
+      allow list: if resource.data.visible == true || isAdmin();
+      allow create: if isValidId(cardId)
+        && isAdmin()
+        && isValidHomeCardConfig(incoming(), cardId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(cardId)
+        && isAdmin()
+        && isValidHomeCardConfig(incoming(), cardId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['sectionTitle', 'title', 'badge', 'description', 'visible', 'updatedAt']);
+      allow delete: if isValidId(cardId) && isAdmin();
+    }
+
+    match /publicComments/{commentId} {
+      allow get: if isValidId(commentId) && (existing().hidden == false || isAdmin());
+      allow list: if resource.data.hidden == false || isAdmin();
+      allow create: if isValidId(commentId)
+        && isValidPublicComment(incoming(), commentId)
+        && incoming().adminReply == ''
+        && incoming().adminRepliedBy == ''
+        && incoming().pinned == false
+        && incoming().hidden == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isSignedIn() && incoming().authorType == 'user' && incoming().authorUid == request.auth.uid)
+          || (!isSignedIn() && incoming().authorType == 'guest' && incoming().authorUid == 'guest')
+        );
+      allow update: if isValidId(commentId)
+        && isValidPublicComment(incoming(), commentId)
+        && incoming().id == existing().id
+        && incoming().authorType == existing().authorType
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'authorName', 'topic', 'content', 'adminReply', 'adminRepliedBy', 'pinned', 'hidden', 'updatedAt'
+          ]))
+          || (isSignedIn() && existing().authorUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']))
+        );
+      allow delete: if isValidId(commentId) && (isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid));
     }
 
     match /users/{userId} {
@@ -263,12 +757,12 @@ service cloud.firestore {
         allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
         allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
         allow create: if isValidId(userId) && isValidId(docId)
-          && isOwner(userId)
+          && (isOwner(userId) || isAdmin())
           && isValidUserProfile(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isValidId(userId) && isValidId(docId)
-          && isOwner(userId)
+          && (isOwner(userId) || isAdmin())
           && isValidUserProfile(incoming(), userId)
           && incoming().uid == existing().uid
           && incoming().createdAt == existing().createdAt
@@ -281,11 +775,11 @@ service cloud.firestore {
         allow get: if isValidId(userId) && isValidId(prefId) && (isOwner(userId) || isAdmin());
         allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
         allow create: if isValidId(userId) && isValidId(prefId)
-          && isOwner(userId)
+          && (isOwner(userId) || isAdmin())
           && isValidUserPreferences(incoming(), userId)
           && incoming().updatedAt == request.time;
         allow update: if isValidId(userId) && isValidId(prefId)
-          && isOwner(userId)
+          && (isOwner(userId) || isAdmin())
           && isValidUserPreferences(incoming(), userId)
           && incoming().uid == existing().uid
           && incoming().updatedAt == request.time
@@ -293,16 +787,35 @@ service cloud.firestore {
         allow delete: if isValidId(userId) && isValidId(prefId) && (isOwner(userId) || isAdmin());
       }
 
+      match /savedSlips/{slipId} {
+        allow get: if isValidId(userId) && isValidId(slipId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(slipId)
+          && (isOwner(userId) || isAdmin())
+          && isValidSavedSlip(incoming(), userId, slipId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(slipId)
+          && (isOwner(userId) || isAdmin())
+          && isValidSavedSlip(incoming(), userId, slipId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'legs', 'settledAtIso', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(slipId) && (isOwner(userId) || isAdmin());
+      }
+
       match /conversations/{conversationId} {
         allow get: if isValidId(userId) && isValidId(conversationId) && (isOwner(userId) || isAdmin());
         allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
         allow create: if isValidId(userId) && isValidId(conversationId)
-          && isOwner(userId)
+          && (isOwner(userId) || isAdmin())
           && isValidConversation(incoming(), userId, conversationId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isValidId(userId) && isValidId(conversationId)
-          && isOwner(userId)
+          && (isOwner(userId) || isAdmin())
           && isValidConversation(incoming(), userId, conversationId)
           && incoming().id == existing().id
           && incoming().uid == existing().uid
@@ -326,6 +839,15 @@ service cloud.firestore {
               (isOwner(userId) && incoming().role in ['user', 'assistant'])
               || (isAdmin() && incoming().role == 'admin')
             );
+          allow update: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId)
+            && isAdmin()
+            && exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId))
+            && isValidConversationMessage(incoming(), userId, messageId)
+            && incoming().id == existing().id
+            && incoming().uid == existing().uid
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content']);
           allow delete: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId)
             && (isOwner(userId) || isAdmin());
         }
@@ -358,7 +880,10 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'emailDeliveryStatus', 'emailDeliveryError', 'updatedAt']))
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'adminReply', 'subject', 'message', 'category',
+            'emailDeliveryStatus', 'emailDeliveryError', 'updatedAt'
+          ]))
           || (isSignedIn() && existing().senderUid == request.auth.uid
               && existing().status != 'resolved'
               && incoming().diff(existing()).affectedKeys().hasOnly(['emailDeliveryStatus', 'emailDeliveryError', 'updatedAt']))
@@ -390,6 +915,156 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
 
       allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /bookmakerCodes/{codeId} {
+      allow get: if isValidId(codeId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(codeId)
+        && isAdmin()
+        && isValidBookmakerCode(incoming(), codeId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(codeId)
+        && isAdmin()
+        && isValidBookmakerCode(incoming(), codeId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'bookmakerId', 'bookmakerName', 'bookingCode', 'category', 'title',
+          'totalOdds', 'legsCount', 'legs', 'notes', 'active', 'authorLabel', 'updatedAt'
+        ]);
+      allow delete: if isValidId(codeId) && isAdmin();
+    }
+
+    match /sharedSlips/{slipCode} {
+      allow get: if isValidId(slipCode) && slipCode.size() >= 6 && slipCode.size() <= 24;
+      allow list: if resource.data.isPublic == true || isAdmin();
+      allow create: if isValidId(slipCode)
+        && slipCode.size() >= 6 && slipCode.size() <= 24
+        && isValidSharedSlip(incoming(), slipCode)
+        && incoming().createdAt == request.time
+        && (!('upvotes' in incoming()) || incoming().upvotes == 0)
+        && (
+          (isSignedIn() && incoming().creatorType == 'user' && incoming().creatorUid == request.auth.uid)
+          || (!isSignedIn() && incoming().creatorType == 'guest' && incoming().creatorUid == 'guest')
+        );
+      allow update: if isValidId(slipCode)
+        && slipCode.size() >= 6 && slipCode.size() <= 24
+        && isValidSharedSlip(incoming(), slipCode)
+        && incoming().code == existing().code
+        && incoming().creatorType == existing().creatorType
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['upvotes'])
+        && incoming().upvotes == existing().upvotes + 1;
+      allow delete: if isValidId(slipCode)
+        && (isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
+    }
+
+    match /tipsterPicks/{pickId} {
+      allow get, list: if true;
+      allow create: if isValidId(pickId)
+        && isValidTipsterPick(incoming(), pickId)
+        && incoming().outcome == 'pending'
+        && incoming().createdAt == request.time
+        && (
+          (isSignedIn() && incoming().uid == request.auth.uid)
+          || (!isSignedIn() && incoming().uid.matches('^guest_[a-zA-Z0-9_\\-]+$'))
+        );
+      allow update: if isValidId(pickId)
+        && isValidTipsterPick(incoming(), pickId)
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            existing().outcome == 'pending'
+            && incoming().outcome in ['won', 'lost']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['outcome', 'finalScore'])
+          )
+        );
+      allow delete: if isValidId(pickId)
+        && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+    }
+
+    match /vipPaymentRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isSignedIn()
+        && isValidVipPaymentRequest(incoming(), requestId)
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().expiresAtIso == ''
+        && (!('referralRewarded' in incoming()) || incoming().referralRewarded == false)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidVipPaymentRequest(incoming(), requestId)
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNote', 'expiresAtIso', 'referralRewarded', 'updatedAt'
+        ]);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /referralLeaderboard/{userId} {
+      allow get, list: if true;
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidReferralLeaderboardEntry(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isAdmin()
+        && isValidReferralLeaderboardEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'referralCode', 'referralsCount',
+          'referralBonusDaysEarned', 'milestoneBonusDaysEarned', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /promoCodes/{codeId} {
+      allow get: if isValidId(codeId) && (existing().active == true || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(codeId)
+        && isAdmin()
+        && isValidPromoCode(incoming(), codeId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(codeId)
+        && isAdmin()
+        && isValidPromoCode(incoming(), codeId)
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['discountPercent', 'active', 'note', 'updatedAt']);
+      allow delete: if isValidId(codeId) && isAdmin();
+    }
+
+    match /matchChatMessages/{messageId} {
+      allow get, list: if true;
+      allow create: if isValidId(messageId)
+        && isValidMatchChatMessage(incoming(), messageId)
+        && incoming().createdAt == request.time
+        && (incoming().isVip == false || isAdmin())
+        && (
+          (isSignedIn() && incoming().authorType == 'user' && incoming().authorUid == request.auth.uid)
+          || (!isSignedIn() && incoming().authorType == 'guest' && incoming().authorUid == 'guest')
+        );
+      allow update: if false;
+      allow delete: if isValidId(messageId)
+        && (isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid));
     }
   }
 }

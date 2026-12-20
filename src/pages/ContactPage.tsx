@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Mail, MapPin, RefreshCw, Send } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone, RefreshCw, Send } from 'lucide-react';
 import { SectionHeading } from '../components/SectionHeading';
 import { APP_CONFIG } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
@@ -212,6 +212,40 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
             <p className="text-white/90 font-medium text-sm mt-0.5">
               {settings.officeLocation}
             </p>
+          </div>
+        </div>
+
+        <div className="sm:col-span-2 bg-[#292929] border-[1.5px] border-[#42B874] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3.5">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#42B874] flex items-center justify-center shrink-0">
+              <Phone className="w-5 h-5 text-[#080808]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[#42B874] font-extrabold text-xs uppercase tracking-wider">
+                Direct Assistance (Call / WhatsApp)
+              </p>
+              <p className="text-white font-bold text-sm tabular-nums mt-0.5">
+                {APP_CONFIG.supportPhone}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={APP_CONFIG.supportWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#42B874] text-[#080808] font-extrabold text-xs uppercase inline-flex items-center gap-1.5 hover:brightness-110 transition"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>WhatsApp</span>
+            </a>
+            <a
+              href={`tel:${APP_CONFIG.supportPhone}`}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#080808] border border-[#DDAA18] text-[#DDAA18] font-extrabold text-xs uppercase inline-flex items-center gap-1.5 hover:bg-[#161616] transition"
+            >
+              <Phone className="w-4 h-4" />
+              <span>Call Now</span>
+            </a>
           </div>
         </div>
       </div>

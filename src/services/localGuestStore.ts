@@ -153,6 +153,49 @@ export function getGuestMigrationSummary() {
   };
 }
 
+import type { SavedSlipRecord, TipsterPickRecord } from '../types/football';
+
+const EXTRA_KEYS = {
+  savedSlips: 'ovobrian_saved_slips_v1',
+  tipsterPicks: 'ovobrian_tipster_picks_v1',
+  bankrollUgx: 'ovobrian_bankroll_ugx_v1',
+} as const;
+
+export function getLocalSavedSlips(): SavedSlipRecord[] {
+  const list = safeReadJson<SavedSlipRecord[]>(EXTRA_KEYS.savedSlips, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function saveLocalSavedSlips(slips: SavedSlipRecord[]): void {
+  safeWriteJson(EXTRA_KEYS.savedSlips, slips.slice(0, 50));
+}
+
+export function getLocalTipsterPicks(): TipsterPickRecord[] {
+  const list = safeReadJson<TipsterPickRecord[]>(EXTRA_KEYS.tipsterPicks, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function saveLocalTipsterPicks(picks: TipsterPickRecord[]): void {
+  safeWriteJson(EXTRA_KEYS.tipsterPicks, picks.slice(0, 60));
+}
+
+export function getLocalBankrollUgx(): number {
+  try {
+    const raw = Number(window.localStorage.getItem(EXTRA_KEYS.bankrollUgx));
+    return Number.isFinite(raw) && raw >= 1000 ? raw : 100000;
+  } catch {
+    return 100000;
+  }
+}
+
+export function saveLocalBankrollUgx(val: number): void {
+  try {
+    window.localStorage.setItem(EXTRA_KEYS.bankrollUgx, String(Math.max(1000, Math.round(val))));
+  } catch {
+    // Ignore storage error
+  }
+}
+
 export function clearAllGuestLocalData(): void {
   try {
     window.localStorage.removeItem(KEYS.preferences);
@@ -162,3 +205,4 @@ export function clearAllGuestLocalData(): void {
     // Ignore
   }
 }
+

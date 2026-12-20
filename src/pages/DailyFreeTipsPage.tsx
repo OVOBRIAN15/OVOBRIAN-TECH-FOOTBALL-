@@ -1,116 +1,76 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
+  BarChart3,
   Check,
   CheckSquare,
   Clock,
   Flag,
   Flame,
+  Layers,
+  Lock,
   Pin,
   Plus,
+  Radio,
   RefreshCw,
   ShieldCheck,
+  Star,
+  TrendingUp,
+  Trophy,
   X,
 } from 'lucide-react';
+import { CountryFlag } from '../components/CountryFlag';
 import { GlobalAnnouncementsBanner } from '../components/GlobalAnnouncementsBanner';
+import { TeamLogo } from '../components/TeamLogo';
+import { VipRecapTeaserCard } from '../components/VipRecapTeaserCard';
+import { VipWhatsAppCard } from '../components/VipWhatsAppCard';
+import { WhatsAppBroadcastBar } from '../components/WhatsAppBroadcastBar';
 import { SUPPORTED_LEAGUES } from '../config/appConfig';
+import { useAppAuth } from '../context/AppAuthContext';
+import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import { useBetSlip } from '../context/BetSlipContext';
+import { useLanguage } from '../context/LanguageContext';
 import { fetchFixtures } from '../services/footballApi';
 import type { FootballMatch, TipCategory } from '../types/football';
 
 interface DailyFreeTipsPageProps {
   refreshToken: number;
   onInspectMatch: (match: FootballMatch) => void;
+  onOpenLiveTracker?: () => void;
+  onOpenTipsters?: () => void;
+  onOpenTicketBuilder?: () => void;
+  onOpenCheckout?: () => void;
   category?: TipCategory;
   tagLabel?: string;
   rightLabel?: string;
 }
 
-function CountryFlag({ code }: { code: FootballMatch['countryCode'] }) {
-  switch (code) {
-    case 'GB':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="24" height="16" fill="#012169" />
-          <path d="M0 0L24 16M24 0L0 16" stroke="#FFFFFF" strokeWidth="2.8" />
-          <path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" strokeWidth="1.4" />
-          <path d="M12 0V16M0 8H24" stroke="#FFFFFF" strokeWidth="4.4" />
-          <path d="M12 0V16M0 8H24" stroke="#C8102E" strokeWidth="2.4" />
-        </svg>
-      );
-    case 'ES':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="24" height="16" fill="#C60B1E" />
-          <rect y="4" width="24" height="8" fill="#FFC400" />
-        </svg>
-      );
-    case 'IT':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="8" height="16" fill="#009246" />
-          <rect x="8" width="8" height="16" fill="#FFFFFF" />
-          <rect x="16" width="8" height="16" fill="#CE2B37" />
-        </svg>
-      );
-    case 'DE':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="24" height="5.33" fill="#000000" />
-          <rect y="5.33" width="24" height="5.34" fill="#DD0000" />
-          <rect y="10.67" width="24" height="5.33" fill="#FFCE00" />
-        </svg>
-      );
-    case 'FR':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="8" height="16" fill="#0055A4" />
-          <rect x="8" width="8" height="16" fill="#FFFFFF" />
-          <rect x="16" width="8" height="16" fill="#EF4135" />
-        </svg>
-      );
-    case 'SA':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="24" height="16" fill="#006C35" />
-          <path d="M5 10H19" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M7 6.5H17" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-      );
-    case 'NL':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="24" height="5.33" fill="#AE1C28" />
-          <rect y="5.33" width="24" height="5.34" fill="#FFFFFF" />
-          <rect y="10.67" width="24" height="5.33" fill="#21468B" />
-        </svg>
-      );
-    case 'PT':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="9.5" height="16" fill="#006600" />
-          <rect x="9.5" width="14.5" height="16" fill="#FF0000" />
-          <circle cx="9.5" cy="8" r="2.8" fill="#FFCC00" />
-        </svg>
-      );
-    case 'US':
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="24" height="16" fill="#B22234" />
-          <rect y="2.5" width="24" height="2" fill="#FFFFFF" />
-          <rect y="6.5" width="24" height="2" fill="#FFFFFF" />
-          <rect y="10.5" width="24" height="2" fill="#FFFFFF" />
-          <rect width="11" height="9" fill="#3C3B6E" />
-        </svg>
-      );
-    case 'EU':
-    default:
-      return (
-        <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] shrink-0" aria-hidden="true">
-          <rect width="24" height="16" fill="#003399" />
-          <circle cx="12" cy="8" r="4.2" fill="none" stroke="#FFCC00" strokeWidth="1.4" strokeDasharray="1.5 2" />
-        </svg>
-      );
-  }
+type MarketFilter = 'all' | '1x2' | 'draws' | 'goals' | 'value-drops' | 'my-teams';
+
+function matchesFavoriteClub(
+  match: FootballMatch,
+  favoritesLower: string[],
+): boolean {
+  if (favoritesLower.length === 0) return false;
+  const candidates = [
+    match.home.team.name,
+    match.home.team.shortName,
+    match.away.team.name,
+    match.away.team.shortName,
+  ]
+    .map((s) => String(s || '').trim().toLowerCase())
+    .filter(Boolean);
+  return candidates.some((c) => favoritesLower.includes(c));
+}
+
+function isTeamFollowed(
+  name: string,
+  shortName: string,
+  favoritesLower: string[],
+): boolean {
+  const n = String(name || '').trim().toLowerCase();
+  const s = String(shortName || '').trim().toLowerCase();
+  return (Boolean(n) && favoritesLower.includes(n)) || (Boolean(s) && favoritesLower.includes(s));
 }
 
 function formatDayKey(iso: string): string {
@@ -128,27 +88,56 @@ function formatTime(iso: string): string {
   return dt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
+function isOneXTwoTip(tip?: string): boolean {
+  const clean = String(tip || '').trim();
+  return clean === 'TIP: Home Win' || clean === 'TIP: Away Win' || clean === 'TIP: Draw';
+}
+
 export function DailyFreeTipsPage({
   refreshToken,
   onInspectMatch,
+  onOpenLiveTracker,
+  onOpenTipsters,
+  onOpenTicketBuilder,
+  onOpenCheckout,
   category = 'daily-free-tips',
   tagLabel = 'Free Tip',
   rightLabel = 'FREE TIPS',
 }: DailyFreeTipsPageProps) {
-  const { items: slipItems, hasSelection, toggleSelection } = useBetSlip();
+  const { isAdmin, vipStatus, preferences, updatePreferences } = useAppAuth();
+  const { siteContent, runtimeConfig } = useAppPublicConfig();
+  const { t } = useLanguage();
+  const isVipRoom = category !== 'daily-free-tips';
+  const isVipLocked = isVipRoom && !isAdmin && !vipStatus?.vipGranted;
+  const {
+    items: slipItems,
+    hasSelection,
+    toggleSelection,
+    openSlip,
+    registerMatchPool,
+  } = useBetSlip();
   const [matches, setMatches] = useState<FootballMatch[]>([]);
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'ended'>('all');
+  const [marketFilter, setMarketFilter] = useState<MarketFilter>('all');
   const [leagueFilter, setLeagueFilter] = useState<string>('all');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isVipLocked);
   const [error, setError] = useState<string | null>(null);
 
   const loadTips = useCallback(
     (signal?: AbortSignal) => {
+      if (isVipLocked) {
+        setMatches([]);
+        setLoading(false);
+        setError(null);
+        return;
+      }
       setLoading(true);
       setError(null);
       fetchFixtures('all', 'tips', signal, category)
         .then((res) => {
-          setMatches(Array.isArray(res?.matches) ? res.matches : []);
+          const list = Array.isArray(res?.matches) ? res.matches : [];
+          setMatches(list);
+          if (list.length > 0) registerMatchPool(list);
         })
         .catch((err: any) => {
           if (err?.name === 'AbortError') return;
@@ -159,7 +148,7 @@ export function DailyFreeTipsPage({
           if (!signal?.aborted) setLoading(false);
         });
     },
-    [category],
+    [category, isVipLocked, registerMatchPool],
   );
 
   useEffect(() => {
@@ -169,18 +158,109 @@ export function DailyFreeTipsPage({
   }, [loadTips, refreshToken]);
 
   const availableLeagueOptions = useMemo(() => {
+    const disabled = new Set(runtimeConfig.disabledLeagues);
     const present = new Set(matches.map((m) => m.leagueCode));
-    return SUPPORTED_LEAGUES.filter((l) => present.has(l.code));
-  }, [matches]);
+    return SUPPORTED_LEAGUES.filter((l) => present.has(l.code) && !disabled.has(l.code));
+  }, [matches, runtimeConfig.disabledLeagues]);
+
+  const favoriteTeams = useMemo(
+    () => (Array.isArray(preferences.favoriteTeams) ? preferences.favoriteTeams : []),
+    [preferences.favoriteTeams],
+  );
+
+  const favoritesLower = useMemo(
+    () => favoriteTeams.map((team) => team.trim().toLowerCase()).filter(Boolean),
+    [favoriteTeams],
+  );
+
+  const toggleFavoriteTeam = useCallback(
+    (teamLabel: string, altLabel?: string) => {
+      const clean = String(teamLabel || altLabel || '').trim().slice(0, 60);
+      if (!clean) return;
+      const targets = new Set(
+        [clean, altLabel]
+          .map((s) => String(s || '').trim().toLowerCase())
+          .filter(Boolean),
+      );
+      const exists = favoriteTeams.some((item) => targets.has(item.trim().toLowerCase()));
+      if (exists) {
+        void updatePreferences({
+          favoriteTeams: favoriteTeams.filter((item) => !targets.has(item.trim().toLowerCase())),
+        });
+        return;
+      }
+      if (favoriteTeams.length >= 10) return;
+      void updatePreferences({ favoriteTeams: [...favoriteTeams, clean] });
+    },
+    [favoriteTeams, updatePreferences],
+  );
+
+  const myTeamsCount = useMemo(
+    () => matches.filter((m) => matchesFavoriteClub(m, favoritesLower)).length,
+    [matches, favoritesLower],
+  );
 
   const filteredMatches = useMemo(() => {
     return matches.filter((m) => {
       if (filter === 'upcoming' && m.status.state === 'post') return false;
       if (filter === 'ended' && m.status.state !== 'post') return false;
       if (leagueFilter !== 'all' && m.leagueCode !== leagueFilter) return false;
+
+      if (marketFilter === '1x2') {
+        if (!isOneXTwoTip(m.prediction?.tip)) return false;
+      } else if (marketFilter === 'draws') {
+        const isDrawTip = String(m.prediction?.tip || '').includes('Draw');
+        const hasAlert = Boolean(m.prediction?.drawAlert?.active);
+        if (!isDrawTip && !hasAlert) return false;
+      } else if (marketFilter === 'goals') {
+        const sec = m.prediction?.secondaryMarkets;
+        const bttsStrong = (sec?.btts?.prob ?? 0) >= 54;
+        const ouStrong = (sec?.overUnder25?.prob ?? 0) >= 54;
+        const tipGoals = /Over|Under|Score/i.test(String(m.prediction?.tip || ''));
+        if (!bttsStrong && !ouStrong && !tipGoals) return false;
+      } else if (marketFilter === 'value-drops') {
+        const mv = m.prediction?.oddsMovement;
+        if (!mv || (!mv.isValueDrop && mv.direction !== 'dropping')) return false;
+      } else if (marketFilter === 'my-teams') {
+        if (!matchesFavoriteClub(m, favoritesLower)) return false;
+      }
+
       return true;
     });
-  }, [matches, filter, leagueFilter]);
+  }, [matches, filter, leagueFilter, marketFilter, favoritesLower]);
+
+  const categoryMetrics = useMemo(() => {
+    const scope =
+      leagueFilter === 'all'
+        ? matches
+        : matches.filter((m) => m.leagueCode === leagueFilter);
+    const activeCount = scope.filter((m) => m.status.state !== 'post').length;
+    const ended = scope.filter((m) => m.status.state === 'post');
+    const wonCount = ended.filter((m) => m.prediction?.outcome === 'won').length;
+    const winRate = ended.length > 0 ? Math.round((wonCount / ended.length) * 100) : 0;
+    const oneXTwoCount = scope.filter((m) => isOneXTwoTip(m.prediction?.tip)).length;
+    const drawAlertCount = scope.filter((m) => m.prediction?.drawAlert?.active).length;
+
+    let confSum = 0;
+    let confCount = 0;
+    for (const m of scope) {
+      if (typeof m.prediction?.confidence === 'number') {
+        confSum += m.prediction.confidence;
+        confCount += 1;
+      }
+    }
+
+    return {
+      total: scope.length,
+      activeCount,
+      endedCount: ended.length,
+      wonCount,
+      winRate,
+      oneXTwoCount,
+      drawAlertCount,
+      avgConfidence: confCount > 0 ? Math.round(confSum / confCount) : 0,
+    };
+  }, [matches, leagueFilter]);
 
   const groupedByDate = useMemo(() => {
     const map = new Map<string, FootballMatch[]>();
@@ -212,19 +292,20 @@ export function DailyFreeTipsPage({
   return (
     <div
       className={`min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)] bg-[#3FA33E] px-3 sm:px-6 pt-3 ${
-        slipItems.length > 0 ? 'pb-24' : 'pb-10'
+        siteContent.betSlipEnabled && slipItems.length > 0 ? 'pb-28 md:pb-24' : 'pb-24 md:pb-12'
       }`}
     >
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="max-w-5xl mx-auto space-y-4">
         <GlobalAnnouncementsBanner compact />
-        <div className="bg-[#268427] p-1.5 rounded-2xl space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-1">
+
+        <div className="bg-[#268427] p-2 rounded-2xl space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-1 min-w-[210px]">
               {(
                 [
-                  { id: 'all', label: 'All Matches' },
-                  { id: 'upcoming', label: 'Coming' },
-                  { id: 'ended', label: 'Ended' },
+                  { id: 'all', label: t('allMatches') },
+                  { id: 'upcoming', label: t('coming') },
+                  { id: 'ended', label: t('ended') },
                 ] as const
               ).map((tab) => {
                 const active = filter === tab.id;
@@ -233,7 +314,7 @@ export function DailyFreeTipsPage({
                     key={tab.id}
                     type="button"
                     onClick={() => setFilter(tab.id)}
-                    className={`flex-1 min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                    className={`flex-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${
                       active
                         ? 'bg-white text-[#268427] shadow-xs'
                         : 'text-white/90 hover:bg-white/10'
@@ -245,22 +326,106 @@ export function DailyFreeTipsPage({
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => loadTips()}
-              aria-label="Refresh tips"
-              className="min-w-[38px] min-h-[38px] rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onOpenTicketBuilder ? (
+                <button
+                  type="button"
+                  onClick={onOpenTicketBuilder}
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#080808] border border-[#DDAA18]/70 text-[#DDAA18] font-extrabold text-xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('tickets')}</span>
+                </button>
+              ) : null}
+
+              {onOpenTipsters ? (
+                <button
+                  type="button"
+                  onClick={onOpenTipsters}
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#DDAA18] text-[#080808] font-extrabold text-xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <Trophy className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('tipsters')}</span>
+                </button>
+              ) : null}
+
+              {onOpenLiveTracker ? (
+                <button
+                  type="button"
+                  onClick={onOpenLiveTracker}
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white font-extrabold text-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Radio className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('live')}</span>
+                </button>
+              ) : null}
+
+              {siteContent.betSlipEnabled ? (
+                <button
+                  type="button"
+                  onClick={openSlip}
+                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#080808] border border-[#DDAA18]/75 text-[#DDAA18] font-extrabold text-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer hover:brightness-110"
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Smart Slip{slipItems.length > 0 ? ` (${slipItems.length})` : ''}
+                  </span>
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => loadTips()}
+                aria-label="Refresh tips"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {(
+              [
+                { id: 'all', label: 'All Picks' },
+                { id: 'my-teams', label: `${t('myTeams')} (${myTeamsCount})`, star: true },
+                { id: 'value-drops', label: 'Value & Drops' },
+                { id: '1x2', label: '1X2 (Home / Draw / Away)' },
+                { id: 'draws', label: 'Draw Alerts (29%+)' },
+                { id: 'goals', label: 'BTTS & O/U 2.5' },
+              ] as const
+            ).map((mTab) => {
+              const active = marketFilter === mTab.id;
+              return (
+                <button
+                  key={mTab.id}
+                  type="button"
+                  onClick={() => setMarketFilter(mTab.id)}
+                  className={`min-h-[36px] px-3 py-1 rounded-xl text-[11px] font-extrabold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition cursor-pointer ${
+                    active
+                      ? 'bg-[#DDAA18] text-[#080808]'
+                      : 'bg-black/20 text-white/90 hover:bg-black/30'
+                  }`}
+                >
+                  {'star' in mTab && mTab.star ? (
+                    <Star
+                      className={`w-3 h-3 shrink-0 ${
+                        active ? 'fill-[#080808] text-[#080808]' : 'fill-[#DDAA18] text-[#DDAA18]'
+                      }`}
+                    />
+                  ) : null}
+                  <span>{mTab.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {availableLeagueOptions.length > 1 ? (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 px-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               <button
                 type="button"
                 onClick={() => setLeagueFilter('all')}
-                className={`px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                className={`min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
                   leagueFilter === 'all'
                     ? 'bg-[#FFA81D] text-white'
                     : 'bg-white/15 text-white/90 hover:bg-white/25'
@@ -275,7 +440,7 @@ export function DailyFreeTipsPage({
                     key={lg.code}
                     type="button"
                     onClick={() => setLeagueFilter(lg.code)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                    className={`min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
                       active
                         ? 'bg-[#FFA81D] text-white'
                         : 'bg-white/15 text-white/90 hover:bg-white/25'
@@ -289,9 +454,84 @@ export function DailyFreeTipsPage({
           ) : null}
         </div>
 
+        {isVipLocked ? (
+          <section className="space-y-4">
+            <div className="bg-[#080808] border-2 border-[#DDAA18] rounded-2xl p-5 text-center space-y-3 shadow-md">
+              <div className="w-12 h-12 rounded-2xl bg-[#DDAA18] text-[#080808] flex items-center justify-center mx-auto">
+                <Lock className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-[#DDAA18] font-extrabold text-xs uppercase tracking-wider">
+                  {vipStatus?.isExpired ? 'Your VIP Pass Expired' : 'All-Access VIP Room Locked'}
+                </p>
+                <h2 className="text-white font-extrabold text-lg">
+                  {tagLabel} Picks Are Reserved for Active VIP Members
+                </h2>
+                <p className="text-white/75 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
+                  {vipStatus?.isExpired
+                    ? 'Your countdown timer reached zero and access has stopped. Renew below with MTN MoMo or Airtel Money to immediately reopen all 6 VIP rooms.'
+                    : 'One All-Access VIP pass unlocks all 6 VIP rooms with a live remaining-time countdown timer (or Lifetime access that never expires).'}
+                </p>
+              </div>
+              {onOpenCheckout ? (
+                <button
+                  type="button"
+                  onClick={onOpenCheckout}
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#DDAA18] text-[#080808] font-extrabold text-xs sm:text-sm uppercase tracking-wider hover:brightness-110 transition cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  <span>Open Full Checkout Page →</span>
+                </button>
+              ) : null}
+            </div>
+            <VipRecapTeaserCard compact onUpgradeClick={onOpenCheckout} />
+            <VipWhatsAppCard defaultTier={tagLabel} />
+          </section>
+        ) : (
+          <>
+            {isVipRoom ? <VipWhatsAppCard defaultTier={tagLabel} compact /> : null}
+
+            {!loading && !error && filteredMatches.length > 0 ? (
+              <WhatsAppBroadcastBar
+                title={tagLabel}
+                matches={filteredMatches}
+                isVipRoom={isVipRoom}
+              />
+            ) : null}
+
+        {!loading && !error && categoryMetrics.total > 0 ? (
+          <section className="bg-[#080808] border border-[#DDAA18]/65 rounded-2xl p-3 sm:p-3.5 text-white grid grid-cols-2 sm:grid-cols-4 gap-2 shadow-sm">
+            <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
+              <p className="text-[10px] font-bold uppercase text-white/60">Upcoming & Live</p>
+              <p className="text-sm sm:text-base font-extrabold text-[#DDAA18] tabular-nums">
+                {categoryMetrics.activeCount} Matches
+              </p>
+            </div>
+            <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
+              <p className="text-[10px] font-bold uppercase text-white/60">Direct 1X2 Calls</p>
+              <p className="text-sm sm:text-base font-extrabold text-[#43A842] tabular-nums">
+                {categoryMetrics.oneXTwoCount} Picks · {categoryMetrics.drawAlertCount} Draw Alerts
+              </p>
+            </div>
+            <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
+              <p className="text-[10px] font-bold uppercase text-white/60">Settled Win Rate</p>
+              <p className="text-sm sm:text-base font-extrabold text-[#43A842] tabular-nums">
+                {categoryMetrics.endedCount > 0
+                  ? `${categoryMetrics.winRate}% (${categoryMetrics.wonCount}/${categoryMetrics.endedCount})`
+                  : 'Tracking Live'}
+              </p>
+            </div>
+            <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
+              <p className="text-[10px] font-bold uppercase text-white/60">Avg Confidence</p>
+              <p className="text-sm sm:text-base font-extrabold text-white tabular-nums">
+                {categoryMetrics.avgConfidence}%
+              </p>
+            </div>
+          </section>
+        ) : null}
+
         {loading ? (
-          <div className="space-y-3" role="status">
-            {[0, 1, 2].map((idx) => (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3" role="status">
+            {[0, 1, 2, 3].map((idx) => (
               <div
                 key={idx}
                 className="bg-white rounded-2xl p-4 animate-pulse space-y-3"
@@ -311,7 +551,7 @@ export function DailyFreeTipsPage({
             <button
               type="button"
               onClick={() => loadTips()}
-              className="px-5 py-2 rounded-full bg-[#43A842] text-white font-extrabold text-xs uppercase cursor-pointer"
+              className="min-h-[44px] px-5 py-2 rounded-full bg-[#43A842] text-white font-extrabold text-xs uppercase cursor-pointer"
             >
               Retry
             </button>
@@ -319,12 +559,22 @@ export function DailyFreeTipsPage({
         ) : groupedByDate.length === 0 ? (
           <div className="bg-white rounded-2xl p-6 text-center space-y-2">
             <p className="text-[#111827] font-extrabold text-base">
-              {filter === 'ended' ? 'No Finished Predictions Yet' : 'No Matches Available'}
+              {marketFilter === 'my-teams'
+                ? 'No Matches For Your Favorite Teams'
+                : filter === 'ended'
+                  ? 'No Finished Predictions Yet'
+                  : 'No Matching Picks In Current Filter'}
             </p>
             <p className="text-gray-600 text-xs leading-relaxed">
-              {filter === 'ended'
-                ? 'Predicted upcoming matches will appear here with their final score and WOON or X outcome as soon as they end.'
-                : 'Switch tabs or tap refresh to check the latest fixtures.'}
+              {marketFilter === 'my-teams'
+                ? favoriteTeams.length === 0
+                  ? t('noFavoritesYet')
+                  : 'None of your followed clubs are in the current fixture list. Try switching back to All Picks.'
+                : marketFilter !== 'all'
+                  ? 'Try switching back to All Picks or All Leagues to view more fixtures.'
+                  : filter === 'ended'
+                    ? 'Predicted upcoming matches will appear here with their final score and WOON or X outcome as soon as they end.'
+                    : 'Switch tabs or tap refresh to check the latest fixtures.'}
             </p>
           </div>
         ) : (
@@ -337,12 +587,12 @@ export function DailyFreeTipsPage({
                 <span className="text-white font-extrabold text-base sm:text-lg tracking-wide tabular-nums">
                   {group.date}
                 </span>
-                <span className="bg-[#FFA81D] text-white font-extrabold text-xs sm:text-sm px-4 py-1.5 rounded-full shadow-xs tabular-nums">
-                  Total: {group.totalOdds}
+                <span className="text-[#FFE29A] font-extrabold text-xs sm:text-sm tabular-nums">
+                  Top 3 Treble: {group.totalOdds}x
                 </span>
               </div>
 
-              <div className="space-y-3">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 {group.tips.map((item) => {
                   const isEnded = item.status.state === 'post';
                   const isLive = item.status.state === 'in';
@@ -352,163 +602,431 @@ export function DailyFreeTipsPage({
                     typeof item.prediction?.confidence === 'number'
                       ? item.prediction.confidence
                       : 75;
-                  const slipKey = `${category}-${item.leagueCode}-${item.id}`;
-                  const inSlip = hasSelection(slipKey);
+                  const primarySlipKey = `${category}-${item.leagueCode}-${item.id}`;
+                  const inSlipPrimary = hasSelection(primarySlipKey);
+
+                  const sec = item.prediction?.secondaryMarkets;
+                  const bttsSlipKey = `${category}-btts-${item.leagueCode}-${item.id}`;
+                  const o25SlipKey = `${category}-o25-${item.leagueCode}-${item.id}`;
+                  const inSlipBtts = hasSelection(bttsSlipKey);
+                  const inSlipO25 = hasSelection(o25SlipKey);
+
+                  const probs = item.prediction?.probabilities;
+                  const projectedScore = item.prediction?.projectedScore;
+                  const expectedGoals = item.prediction?.expectedGoals;
+                  const drawAlert = item.prediction?.drawAlert;
+                  const homeFollowed = isTeamFollowed(
+                    item.home.team.name,
+                    item.home.team.shortName,
+                    favoritesLower,
+                  );
+                  const awayFollowed = isTeamFollowed(
+                    item.away.team.name,
+                    item.away.team.shortName,
+                    favoritesLower,
+                  );
 
                   return (
                     <article
                       key={`${item.leagueCode}-${item.id}`}
                       onClick={() => {
-                        if (isEnded || isLive) onInspectMatch(item);
+                        if (!item.isCustom) onInspectMatch(item);
                       }}
-                      className={`bg-white rounded-2xl px-3.5 py-3.5 sm:px-4 sm:py-4 shadow-sm space-y-3.5 ${
-                        isEnded || isLive ? 'cursor-pointer hover:bg-gray-50 transition-colors' : ''
+                      className={`bg-white rounded-2xl px-3.5 py-3.5 sm:px-4 sm:py-4 shadow-sm space-y-3 flex flex-col justify-between ${
+                        !item.isCustom
+                          ? 'cursor-pointer hover:bg-gray-50 transition-colors'
+                          : ''
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#6B7280] font-medium">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="uppercase font-semibold tracking-tight text-[#4B5563] truncate">
-                            {item.country}
-                          </span>
-                          <CountryFlag code={item.countryCode} />
-                          <span className="tabular-nums text-[#6B7280] ml-0.5 shrink-0">
-                            {formatTime(item.date)}
-                          </span>
-                          <span className="text-[#6B7280] ml-0.5 truncate">{tagLabel}</span>
-                          {item.pinned ? (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#FFA81D]/15 text-[#D97706] font-extrabold text-[10px] uppercase shrink-0">
-                              <Pin className="w-2.5 h-2.5" />
-                              <span>Pinned</span>
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] sm:text-xs text-[#6B7280] font-medium">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <span className="uppercase font-semibold tracking-tight text-[#4B5563] truncate">
+                              {item.country}
                             </span>
-                          ) : null}
+                            <CountryFlag code={item.countryCode} />
+                            <span className="tabular-nums text-[#6B7280] ml-0.5 shrink-0">
+                              {formatTime(item.date)}
+                            </span>
+                            <span className="text-[#9CA3AF]" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="text-[#4B5563] truncate">{tagLabel}</span>
+                            {item.pinned ? (
+                              <span className="inline-flex items-center gap-0.5 text-[#D97706] font-extrabold text-[10px] uppercase shrink-0">
+                                <Pin className="w-2.5 h-2.5" />
+                                <span>Pinned</span>
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6B7280] uppercase">
+                              <Flag className="w-3.5 h-3.5 text-[#EF4444] fill-[#EF4444]" />
+                              <span>{rightLabel}</span>
+                            </span>
+                            {isWon ? (
+                              <span
+                                aria-label="Prediction won"
+                                className="w-6 h-6 rounded-full bg-[#43A842] flex items-center justify-center shrink-0"
+                              >
+                                <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
+                              </span>
+                            ) : isLost ? (
+                              <span
+                                aria-label="Prediction missed"
+                                className="w-6 h-6 rounded-full bg-[#DC2626] flex items-center justify-center shrink-0"
+                              >
+                                <X className="w-3.5 h-3.5 text-white stroke-[3]" />
+                              </span>
+                            ) : (
+                              <span
+                                aria-label="Pending"
+                                className="w-6 h-6 rounded-full bg-[#FFA81D] flex items-center justify-center shrink-0"
+                              >
+                                <Clock className="w-3.5 h-3.5 text-white stroke-[2.5]" />
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6B7280] uppercase">
-                            <Flag className="w-3.5 h-3.5 text-[#EF4444] fill-[#EF4444]" />
-                            <span>{rightLabel}</span>
-                          </span>
-                          {isWon ? (
-                            <span
-                              aria-label="Prediction won"
-                              className="w-6 h-6 rounded-full bg-[#43A842] flex items-center justify-center shrink-0"
-                            >
-                              <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
+                        {drawAlert?.active ? (
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#B45309] bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#D97706]" />
+                            <span className="truncate">
+                              Draw Alert · {drawAlert.drawPct}% Balanced Matchup
                             </span>
-                          ) : isLost ? (
-                            <span
-                              aria-label="Prediction missed"
-                              className="w-6 h-6 rounded-full bg-[#DC2626] flex items-center justify-center shrink-0"
-                            >
-                              <X className="w-3.5 h-3.5 text-white stroke-[3]" />
-                            </span>
-                          ) : (
-                            <span
-                              aria-label="Pending"
-                              className="w-6 h-6 rounded-full bg-[#FFA81D] flex items-center justify-center shrink-0"
-                            >
-                              <Clock className="w-3.5 h-3.5 text-white stroke-[2.5]" />
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                          </div>
+                        ) : null}
 
-                      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
-                        <p className="text-[#111827] font-extrabold text-[14px] sm:text-base leading-tight pt-0.5">
-                          {item.home.team.shortName}
-                        </p>
-
-                        <div className="flex flex-col items-center gap-1">
-                          {isEnded || isLive ? (
-                            <span className="font-mono font-extrabold text-xs text-[#111827] bg-gray-100 px-2.5 py-0.5 rounded-md tabular-nums">
-                              {item.home.score} - {item.away.score}{' '}
-                              {isLive ? `(${item.status.shortDetail})` : 'FT'}
-                            </span>
-                          ) : null}
-
-                          {isWon ? (
-                            <span className="inline-flex items-center gap-1 bg-[#F1F3F5] text-[#111827] font-extrabold text-[11px] sm:text-xs px-2.5 py-1 rounded-lg whitespace-nowrap">
-                              <CheckSquare className="w-3.5 h-3.5 text-[#43A842] shrink-0" />
-                              <span>WOON</span>
-                              <Flame className="w-3.5 h-3.5 text-[#F97316] fill-[#F97316] shrink-0" />
-                              <CheckSquare className="w-3.5 h-3.5 text-[#43A842] shrink-0" />
-                            </span>
-                          ) : isLost ? (
-                            <span className="inline-flex items-center gap-1 bg-[#FEE2E2] text-[#DC2626] font-extrabold text-xs px-3 py-1 rounded-lg whitespace-nowrap">
-                              <X className="w-3.5 h-3.5 stroke-[3]" />
-                              <span>X</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center justify-center bg-[#F1F3F5] text-[#6B7280] font-bold text-xs px-3 py-1 rounded-lg whitespace-nowrap">
-                              {isLive ? 'LIVE' : 'Pending'}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col items-end gap-1 min-w-0 pt-0.5">
-                          <p className="text-[#111827] font-extrabold text-[14px] sm:text-base leading-tight text-right">
-                            {item.away.team.shortName}
-                          </p>
-                          <span
-                            className={`inline-flex items-center gap-1 font-extrabold text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full tabular-nums ${
-                              confidencePct >= 70
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : confidencePct >= 50
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  : 'bg-slate-100 text-slate-700 border border-slate-200'
+                        {item.prediction?.oddsMovement?.label && !isEnded ? (
+                          <div
+                            className={`flex items-center gap-1.5 text-[11px] font-bold rounded-lg px-2.5 py-1 border ${
+                              item.prediction.oddsMovement.direction === 'dropping'
+                                ? 'text-emerald-800 bg-emerald-50 border-emerald-300'
+                                : item.prediction.oddsMovement.direction === 'drifting'
+                                  ? 'text-slate-700 bg-slate-100 border-slate-200'
+                                  : 'text-indigo-800 bg-indigo-50 border-indigo-200'
                             }`}
                           >
-                            <ShieldCheck className="w-3 h-3 shrink-0" />
-                            <span>{confidencePct}% Conf</span>
-                          </span>
+                            <TrendingUp
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                item.prediction.oddsMovement.direction === 'dropping'
+                                  ? 'text-emerald-600'
+                                  : item.prediction.oddsMovement.direction === 'drifting'
+                                    ? 'text-slate-500 rotate-180'
+                                    : 'text-indigo-600'
+                              }`}
+                            />
+                            <span className="truncate tabular-nums">
+                              {item.prediction.oddsMovement.label}
+                            </span>
+                          </div>
+                        ) : null}
+
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-3">
+                          <div className="flex flex-col items-start gap-1 min-w-0 pt-0.5">
+                            <div className="flex items-center gap-2 min-w-0 w-full">
+                              <TeamLogo
+                                src={item.home.team.logo}
+                                alt={item.home.team.name}
+                                sizeClass="w-7 h-7 sm:w-8 sm:h-8"
+                              />
+                              <p className="text-[#111827] font-extrabold text-[13px] sm:text-[15px] leading-tight truncate">
+                                {item.home.team.shortName}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleFavoriteTeam(item.home.team.shortName, item.home.team.name);
+                              }}
+                              title={
+                                !homeFollowed && favoriteTeams.length >= 10
+                                  ? 'Maximum 10 favorite clubs reached'
+                                  : homeFollowed
+                                    ? `Unfollow ${item.home.team.shortName}`
+                                    : `Follow ${item.home.team.shortName}`
+                              }
+                              aria-label={
+                                homeFollowed
+                                  ? `Unfollow ${item.home.team.shortName}`
+                                  : `Follow ${item.home.team.shortName}`
+                              }
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer ${
+                                homeFollowed
+                                  ? 'bg-[#DDAA18]/20 text-[#92400E] border border-[#DDAA18]'
+                                  : 'bg-gray-100 text-gray-500 hover:text-[#92400E] border border-transparent'
+                              }`}
+                            >
+                              <Star
+                                className={`w-2.5 h-2.5 shrink-0 ${
+                                  homeFollowed ? 'fill-[#D97706] text-[#D97706]' : ''
+                                }`}
+                              />
+                              <span>{homeFollowed ? t('following') : t('followClub')}</span>
+                            </button>
+                          </div>
+
+                          <div className="flex flex-col items-center gap-1">
+                            {isEnded || isLive ? (
+                              <span className="font-mono font-extrabold text-xs sm:text-sm text-[#111827] bg-gray-100 px-2.5 py-0.5 rounded-md tabular-nums">
+                                {item.home.score} - {item.away.score}{' '}
+                                {isLive ? `(${item.status.shortDetail})` : 'FT'}
+                              </span>
+                            ) : null}
+
+                            {isWon ? (
+                              <span className="inline-flex items-center gap-1 bg-[#F1F3F5] text-[#111827] font-extrabold text-[11px] sm:text-xs px-2.5 py-1 rounded-lg whitespace-nowrap">
+                                <CheckSquare className="w-3.5 h-3.5 text-[#43A842] shrink-0" />
+                                <span>WOON</span>
+                                <Flame className="w-3.5 h-3.5 text-[#F97316] fill-[#F97316] shrink-0" />
+                                <CheckSquare className="w-3.5 h-3.5 text-[#43A842] shrink-0" />
+                              </span>
+                            ) : isLost ? (
+                              <span className="inline-flex items-center gap-1 bg-[#FEE2E2] text-[#DC2626] font-extrabold text-xs px-3 py-1 rounded-lg whitespace-nowrap">
+                                <X className="w-3.5 h-3.5 stroke-[3]" />
+                                <span>X</span>
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-bold text-[#6B7280] tabular-nums">
+                                {isLive ? 'LIVE' : projectedScore ? `Proj ${projectedScore}` : 'Pending'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-col items-end gap-1 min-w-0 pt-0.5">
+                            <div className="flex items-center justify-end gap-2 min-w-0 w-full">
+                              <p className="text-[#111827] font-extrabold text-[13px] sm:text-[15px] leading-tight text-right truncate">
+                                {item.away.team.shortName}
+                              </p>
+                              <TeamLogo
+                                src={item.away.team.logo}
+                                alt={item.away.team.name}
+                                sizeClass="w-7 h-7 sm:w-8 sm:h-8"
+                              />
+                            </div>
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleFavoriteTeam(item.away.team.shortName, item.away.team.name);
+                                }}
+                                title={
+                                  !awayFollowed && favoriteTeams.length >= 10
+                                    ? 'Maximum 10 favorite clubs reached'
+                                    : awayFollowed
+                                      ? `Unfollow ${item.away.team.shortName}`
+                                      : `Follow ${item.away.team.shortName}`
+                                }
+                                aria-label={
+                                  awayFollowed
+                                    ? `Unfollow ${item.away.team.shortName}`
+                                    : `Follow ${item.away.team.shortName}`
+                                }
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer ${
+                                  awayFollowed
+                                    ? 'bg-[#DDAA18]/20 text-[#92400E] border border-[#DDAA18]'
+                                    : 'bg-gray-100 text-gray-500 hover:text-[#92400E] border border-transparent'
+                                }`}
+                              >
+                                <Star
+                                  className={`w-2.5 h-2.5 shrink-0 ${
+                                    awayFollowed ? 'fill-[#D97706] text-[#D97706]' : ''
+                                  }`}
+                                />
+                                <span>{awayFollowed ? t('following') : t('followClub')}</span>
+                              </button>
+                            </div>
+                            <span className="inline-flex items-center gap-1 font-extrabold text-[11px] text-[#374151] tabular-nums">
+                              <ShieldCheck className="w-3 h-3 text-[#268427] shrink-0" />
+                              <span>{confidencePct}% Conf</span>
+                            </span>
+                          </div>
                         </div>
+
+                        {probs || projectedScore || typeof expectedGoals === 'number' ? (
+                          <div className="border-t border-gray-100 pt-2 space-y-1.5">
+                            {probs ? (
+                              <div className="space-y-1">
+                                <div className="h-2 rounded-full overflow-hidden flex bg-gray-100">
+                                  <div
+                                    className="h-full bg-[#43A842]"
+                                    style={{ width: `${probs.home}%` }}
+                                  />
+                                  <div
+                                    className="h-full bg-[#FFA81D]"
+                                    style={{ width: `${probs.draw}%` }}
+                                  />
+                                  <div
+                                    className="h-full bg-slate-400"
+                                    style={{ width: `${probs.away}%` }}
+                                  />
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4B5563] tabular-nums">
+                                  <span className="font-semibold">
+                                    <span className="text-[#268427] font-extrabold">
+                                      H {probs.home}%
+                                    </span>{' '}
+                                    ·{' '}
+                                    <span className="text-[#B45309] font-extrabold">
+                                      D {probs.draw}%
+                                    </span>{' '}
+                                    · <span className="font-bold">A {probs.away}%</span>
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#374151]">
+                                    {projectedScore ? (
+                                      <span className="inline-flex items-center gap-0.5 font-bold text-[#111827]">
+                                        <TrendingUp className="w-3 h-3 text-[#268427]" />
+                                        Score {projectedScore}
+                                      </span>
+                                    ) : null}
+                                    {typeof expectedGoals === 'number' ? (
+                                      <span>· xG {expectedGoals.toFixed(2)}</span>
+                                    ) : null}
+                                  </span>
+                                </div>
+                              </div>
+                            ) : null}
+
+                            {!item.isCustom ? (
+                              <div className="flex items-center justify-between gap-2 text-[11px]">
+                                <span className="text-[#4B5563] font-semibold truncate">
+                                  {item.prediction?.confidenceLabel || ''}
+                                  {typeof item.prediction?.modelAgreementPct === 'number'
+                                    ? ` · ${item.prediction.modelAgreementPct}% Model Agree`
+                                    : ''}
+                                </span>
+                                <span className="inline-flex items-center gap-1 font-extrabold text-[#268427] shrink-0">
+                                  <BarChart3 className="w-3.5 h-3.5" />
+                                  <span>{isEnded || isLive ? 'Report' : 'Analysis'}</span>
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <span className="inline-flex items-center justify-center text-center leading-tight bg-[#43A842] text-white font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full min-w-[100px]">
-                          {item.prediction?.tip || 'TIP: Home Win'}
-                        </span>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {!isEnded ? (
+                      <div className="space-y-2 pt-0.5">
+                        {sec && !isEnded && siteContent.betSlipEnabled ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleSelection({
-                                  key: slipKey,
+                                  key: bttsSlipKey,
                                   matchId: item.id,
                                   leagueCode: item.leagueCode,
                                   leagueName: item.leagueName,
                                   category,
-                                  categoryLabel: tagLabel,
+                                  categoryLabel: 'BTTS Market',
                                   homeName: item.home.team.shortName,
                                   awayName: item.away.team.shortName,
                                   date: item.date,
-                                  tip: item.prediction?.tip || 'TIP: Home Win',
-                                  odd: item.prediction?.odd || '1.40',
-                                  confidence: confidencePct,
+                                  tip: sec.btts.label,
+                                  odd: sec.btts.odd,
+                                  confidence: sec.btts.prob,
+                                  marketKind: 'btts',
                                 });
                               }}
-                              aria-label={inSlip ? 'Remove from custom slip' : 'Add to custom slip'}
-                              className={`inline-flex items-center gap-1 font-extrabold text-[11px] px-2.5 py-1.5 rounded-full border transition cursor-pointer ${
-                                inSlip
+                              className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-bold tabular-nums inline-flex items-center gap-1 transition cursor-pointer ${
+                                inSlipBtts
                                   ? 'bg-[#080808] text-[#DDAA18] border-[#080808]'
-                                  : 'bg-gray-100 text-[#111827] border-gray-300 hover:bg-gray-200'
+                                  : 'bg-gray-50 text-[#1F2937] border-gray-200 hover:bg-gray-100'
                               }`}
                             >
-                              {inSlip ? (
-                                <Check className="w-3 h-3 stroke-[3]" />
-                              ) : (
-                                <Plus className="w-3 h-3 stroke-[2.8]" />
-                              )}
-                              <span>{inSlip ? 'In Slip' : 'Slip'}</span>
+                              <span>{sec.btts.label.replace('TIP: ', '')}</span>
+                              <span className="opacity-70">{sec.btts.prob}%</span>
+                              <span className="font-extrabold text-[#B45309]">
+                                @{sec.btts.odd}
+                              </span>
                             </button>
-                          ) : null}
 
-                          <span className="inline-flex items-center justify-center bg-[#FFA81D] text-white font-extrabold text-sm px-4 py-1.5 rounded-full min-w-[66px] tabular-nums shrink-0">
-                            {item.prediction?.odd || '1.40'}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleSelection({
+                                  key: o25SlipKey,
+                                  matchId: item.id,
+                                  leagueCode: item.leagueCode,
+                                  leagueName: item.leagueName,
+                                  category,
+                                  categoryLabel: 'O/U 2.5 Market',
+                                  homeName: item.home.team.shortName,
+                                  awayName: item.away.team.shortName,
+                                  date: item.date,
+                                  tip: sec.overUnder25.label,
+                                  odd: sec.overUnder25.odd,
+                                  confidence: sec.overUnder25.prob,
+                                  marketKind: 'over25',
+                                });
+                              }}
+                              className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-bold tabular-nums inline-flex items-center gap-1 transition cursor-pointer ${
+                                inSlipO25
+                                  ? 'bg-[#080808] text-[#DDAA18] border-[#080808]'
+                                  : 'bg-gray-50 text-[#1F2937] border-gray-200 hover:bg-gray-100'
+                              }`}
+                            >
+                              <span>{sec.overUnder25.label.replace('TIP: ', '')}</span>
+                              <span className="opacity-70">{sec.overUnder25.prob}%</span>
+                              <span className="font-extrabold text-[#B45309]">
+                                @{sec.overUnder25.odd}
+                              </span>
+                            </button>
+                          </div>
+                        ) : null}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center justify-center text-center leading-snug bg-[#43A842] text-white font-bold text-xs sm:text-sm px-3.5 py-2 rounded-full min-w-[100px] max-w-full">
+                            {item.prediction?.tip || 'TIP: Home Win'}
                           </span>
+
+                          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                            {siteContent.betSlipEnabled && !isEnded ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleSelection({
+                                    key: primarySlipKey,
+                                    matchId: item.id,
+                                    leagueCode: item.leagueCode,
+                                    leagueName: item.leagueName,
+                                    category,
+                                    categoryLabel: tagLabel,
+                                    homeName: item.home.team.shortName,
+                                    awayName: item.away.team.shortName,
+                                    date: item.date,
+                                    tip: item.prediction?.tip || 'TIP: Home Win',
+                                    odd: item.prediction?.odd || '1.40',
+                                    confidence: confidencePct,
+                                    marketKind: 'primary',
+                                  });
+                                }}
+                                aria-label={inSlipPrimary ? 'Remove from accumulator slip' : 'Add to accumulator slip'}
+                                className={`min-h-[38px] inline-flex items-center gap-1 font-extrabold text-[11px] px-3 py-1.5 rounded-full border transition cursor-pointer whitespace-nowrap ${
+                                  inSlipPrimary
+                                    ? 'bg-[#080808] text-[#DDAA18] border-[#080808]'
+                                    : 'bg-gray-100 text-[#111827] border-gray-300 hover:bg-gray-200'
+                                }`}
+                              >
+                                {inSlipPrimary ? (
+                                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                ) : (
+                                  <Plus className="w-3.5 h-3.5 stroke-[2.8]" />
+                                )}
+                                <span>{inSlipPrimary ? 'In Slip' : 'Slip'}</span>
+                              </button>
+                            ) : null}
+
+                            <span className="inline-flex items-center justify-center bg-[#FFA81D] text-white font-extrabold text-sm px-3.5 py-2 rounded-full min-w-[62px] tabular-nums shrink-0">
+                              {item.prediction?.odd || '1.40'}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -517,6 +1035,8 @@ export function DailyFreeTipsPage({
               </div>
             </section>
           ))
+        )}
+          </>
         )}
       </div>
     </div>

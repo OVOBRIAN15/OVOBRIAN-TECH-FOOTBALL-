@@ -21,7 +21,9 @@ import { APP_CONFIG } from '../config/appConfig';
 import { auth, googleProvider } from '../firebase';
 import {
   checkIsCoAdminDoc,
+  deriveReferralCode,
   ensureUserPrivateProfile,
+  isVipPassActive,
   loadCloudPreferences,
   loadMyMemberAccount,
   migrateGuestRecordsToCloud,
@@ -46,12 +48,24 @@ interface MigrationSummary {
   hasAnyData: boolean;
 }
 
+export interface VipStatusSummary {
+  vipGranted: boolean;
+  rawVipGranted: boolean;
+  vipTierNote: string;
+  vipExpiresAtIso: string;
+  isExpired: boolean;
+  referralCode: string;
+  referralsCount: number;
+  referralBonusDaysEarned: number;
+}
+
 interface AppAuthContextValue {
   authReady: boolean;
   user: User | null;
   isAdmin: boolean;
   isPrimaryAdmin: boolean;
-  vipStatus: { vipGranted: boolean; vipTierNote: string } | null;
+  vipStatus: VipStatusSummary | null;
+  refreshVipStatus: () => Promise<void>;
   guestId: string;
   preferences: LocalPreferences;
   migrationSummary: MigrationSummary;
@@ -85,9 +99,7 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
   const [migrating, setMigrating] = useState(false);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
   const [isCoAdmin, setIsCoAdmin] = useState(false);
-  const [vipStatus, setVipStatus] = useState<{ vipGranted: boolean; vipTierNote: string } | null>(
-    null,
-  );
+  const [vipStatus, setVipStatus] = useState<VipStatusSummary | null>(null);
 
   const isPrimaryAdmin = Boolean(
     user &&
@@ -97,6 +109,75 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
   const isAdmin = Boolean(
     user && user.emailVerified && (isPrimaryAdmin || isCoAdmin),
   );
+
+  const buildVipStatus = useCallback(
+    (memberAccount: Awaited<ReturnType<typeof loadMyMemberAccount>>): VipStatusSummary | null => {
+      if (!memberAccount) return null;
+      const active = isVipPassActive(memberAccount.vipGranted, memberAccount.vipExpiresAtIso);
+      const isExpired = Boolean(
+        memberAccount.vipGranted &&
+          memberAccount.vipExpiresAtIso &&
+          !active,
+      );
+      return {
+        vipGranted: active,
+        rawVipGranted: memberAccount.vipGranted,
+        vipTierNote: memberAccount.vipTierNote,
+        vipExpiresAtIso: memberAccount.vipExpiresAtIso,
+        isExpired,
+        referralCode: memberAccount.referralCode || deriveReferralCode(memberAccount.uid),
+        referralsCount: memberAccount.referralsCount ?? 0,
+        referralBonusDaysEarned: memberAccount.referralBonusDaysEarned ?? 0,
+      };
+    },
+    [],
+  );
+
+  const refreshVipStatus = useCallback(async () => {
+    if (!user) {
+      setVipStatus(null);
+      return;
+    }
+    const memberAccount = await loadMyMemberAccount(user.uid);
+    setVipStatus(buildVipStatus(memberAccount));
+  }, [user, buildVipStatus]);
+
+  // Automatically stop active VIP access the exact moment the subscription timer expires
+  useEffect(() => {
+    if (!vipStatus?.vipGranted || !vipStatus.vipExpiresAtIso) return;
+    const expiryMs = Date.parse(vipStatus.vipExpiresAtIso);
+    if (!Number.isFinite(expiryMs)) return;
+
+    const markExpired = () => {
+      setVipStatus((prev) => {
+        if (!prev || !prev.vipGranted || prev.vipExpiresAtIso !== vipStatus.vipExpiresAtIso) {
+          return prev;
+        }
+        return {
+          ...prev,
+          vipGranted: false,
+          isExpired: true,
+        };
+      });
+    };
+
+    const remainingMs = expiryMs - Date.now();
+    if (remainingMs <= 0) {
+      markExpired();
+      return;
+    }
+
+    // JS setTimeout overflows past 32-bit signed max (~24.8 days), so re-schedule longer passes safely
+    const MAX_TIMEOUT_MS = 2_147_483_647;
+    const delay = Math.min(remainingMs + 250, MAX_TIMEOUT_MS);
+    const timer = window.setTimeout(() => {
+      if (Date.now() >= expiryMs) {
+        markExpired();
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [vipStatus?.vipGranted, vipStatus?.vipExpiresAtIso]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
@@ -130,14 +211,7 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
           loadCloudPreferences(nextUser.uid),
         ]);
         setIsCoAdmin(coAdminExists);
-        setVipStatus(
-          memberAccount
-            ? {
-                vipGranted: memberAccount.vipGranted,
-                vipTierNote: memberAccount.vipTierNote,
-              }
-            : null,
-        );
+        setVipStatus(buildVipStatus(memberAccount));
         if (cloudPrefs) {
           setPreferences(cloudPrefs);
         } else {
@@ -157,10 +231,28 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
     });
 
     return unsubscribe;
-  }, []);
+  }, [buildVipStatus]);
 
   const signInWithGoogle = useCallback(async () => {
-    await signInWithPopup(auth, googleProvider);
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      if (code === 'auth/popup-closed-by-user') {
+        throw new Error('Google sign-in window was closed before finishing. Tap the button again to choose your account.');
+      }
+      if (code === 'auth/popup-blocked') {
+        throw new Error('Your browser blocked the Google sign-in window. Please allow popups for this site and tap Continue with Google again.');
+      }
+      if (code === 'auth/network-request-failed') {
+        throw new Error('You appear to be offline. Connect to the Internet to sign in with Google.');
+      }
+      if (code === 'auth/account-exists-with-different-credential') {
+        throw new Error('An account already exists with this email using a password sign-in method.');
+      }
+      throw err;
+    }
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
@@ -276,6 +368,7 @@ export function AppAuthProvider({ children }: { children: ReactNode }) {
         isAdmin,
         isPrimaryAdmin,
         vipStatus,
+        refreshVipStatus,
         guestId,
         preferences,
         migrationSummary,

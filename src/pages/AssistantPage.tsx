@@ -3,20 +3,29 @@ import {
   Bot,
   CheckCircle2,
   History,
+  Layers,
+  MessageCircle,
   PauseCircle,
+  Phone,
   Plus,
   Send,
   ShieldCheck,
+  Sparkles,
+  Sun,
   UserCheck,
 } from 'lucide-react';
 import { SectionHeading } from '../components/SectionHeading';
+import { APP_CONFIG } from '../config/appConfig';
+import { UGANDA_BOOKMAKERS } from '../config/ugandaBookmakers';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
+import { useBetSlip } from '../context/BetSlipContext';
 import {
   loadCloudConversations,
   saveCloudConversationTurn,
 } from '../services/cloudSyncService';
 import { submitCommunicationMessage } from '../services/communicationService';
+import { buildAiCustomSlip, fetchMorningBriefing } from '../services/footballApi';
 import {
   generateSafeId,
   getGuestConversations,
@@ -24,6 +33,7 @@ import {
   type LocalAssistantMessage,
   type LocalConversation,
 } from '../services/localGuestStore';
+import type { BuiltAiSlipResponse, MorningBriefingResponse } from '../types/football';
 
 function cleanAssistantText(raw: string): string {
   return String(raw || '')
@@ -46,6 +56,7 @@ function cleanAssistantText(raw: string): string {
 export function AssistantPage() {
   const { user, guestId } = useAppAuth();
   const { siteContent, runtimeConfig } = useAppPublicConfig();
+  const { replaceSlipWithGenerated, openSlip, setStake } = useBetSlip();
   const [conversations, setConversations] = useState<LocalConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string>('');
   const [input, setInput] = useState('');
@@ -53,6 +64,19 @@ export function AssistantPage() {
   const [error, setError] = useState<string | null>(null);
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const [showSlipTool, setShowSlipTool] = useState(false);
+  const [slipBankroll, setSlipBankroll] = useState(50000);
+  const [slipTargetOdds, setSlipTargetOdds] = useState(4.5);
+  const [slipLegsCount, setSlipLegsCount] = useState(3);
+  const [slipBookmaker, setSlipBookmaker] = useState(UGANDA_BOOKMAKERS[0].name);
+  const [slipPreference, setSlipPreference] = useState('Balanced high-confidence picks');
+  const [slipBuilding, setSlipBuilding] = useState(false);
+  const [builtSlip, setBuiltSlip] = useState<BuiltAiSlipResponse | null>(null);
+
+  const [briefingOpen, setBriefingOpen] = useState(false);
+  const [briefingBusy, setBriefingBusy] = useState(false);
+  const [briefingData, setBriefingData] = useState<MorningBriefingResponse | null>(null);
 
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [escName, setEscName] = useState(user?.displayName || '');
@@ -262,12 +286,75 @@ export function AssistantPage() {
     }
   };
 
+  const handleBuildAiSlip = async (e: FormEvent) => {
+    e.preventDefault();
+    if (slipBuilding || isAssistantPaused) return;
+    setError(null);
+    setSlipBuilding(true);
+    try {
+      const res = await buildAiCustomSlip({
+        bankrollUgx: slipBankroll,
+        targetOdds: slipTargetOdds,
+        legsCount: slipLegsCount,
+        bookmaker: slipBookmaker,
+        preference: slipPreference,
+      });
+      setBuiltSlip(res);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to generate custom UGX slip.');
+    } finally {
+      setSlipBuilding(false);
+    }
+  };
+
+  const handleLoadBuiltSlip = () => {
+    if (!builtSlip || builtSlip.legs.length === 0) return;
+    replaceSlipWithGenerated(
+      builtSlip.legs.map((leg) => ({
+        key: `${leg.leagueCode}-${leg.matchId}-ai-${leg.tip}`,
+        matchId: leg.matchId,
+        leagueCode: leg.leagueCode,
+        leagueName: leg.leagueName,
+        category: 'daily-free-tips',
+        categoryLabel: 'AI Smart Slip',
+        homeName: leg.homeName,
+        awayName: leg.awayName,
+        date: leg.date,
+        tip: leg.tip,
+        odd: leg.odd,
+        confidence: leg.confidence,
+        marketKind: 'primary',
+      })),
+    );
+    if (builtSlip.recommendedStakeUgx > 0) {
+      setStake(builtSlip.recommendedStakeUgx);
+    }
+    openSlip();
+  };
+
+  const handleOpenMorningBriefing = async () => {
+    const nextOpen = !briefingOpen;
+    setBriefingOpen(nextOpen);
+    if (nextOpen && !briefingData && !briefingBusy) {
+      setBriefingBusy(true);
+      setError(null);
+      try {
+        const res = await fetchMorningBriefing();
+        setBriefingData(res);
+      } catch (err: any) {
+        setError(err?.message || 'Could not load morning matchday briefing.');
+      } finally {
+        setBriefingBusy(false);
+      }
+    }
+  };
+
   return (
     <div className="space-y-4">
       <SectionHeading title="FOOTBALL & APP ASSISTANT" />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={startNewChat}
@@ -275,6 +362,30 @@ export function AssistantPage() {
           >
             <Plus className="w-4 h-4" />
             <span>New Chat</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSlipTool((v) => !v)}
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-xl font-extrabold text-xs uppercase inline-flex items-center gap-1.5 cursor-pointer border ${
+              showSlipTool
+                ? 'bg-[#43A842] border-[#43A842] text-white'
+                : 'bg-[#292929] border-[#43A842]/70 text-[#43A842]'
+            }`}
+          >
+            <Layers className="w-4 h-4" />
+            <span>AI UGX Slip</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleOpenMorningBriefing()}
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-xl font-extrabold text-xs uppercase inline-flex items-center gap-1.5 cursor-pointer border ${
+              briefingOpen
+                ? 'bg-[#DDAA18] border-[#DDAA18] text-[#080808]'
+                : 'bg-[#292929] border-[#DDAA18]/60 text-[#DDAA18]'
+            }`}
+          >
+            <Sun className="w-4 h-4" />
+            <span>Morning Briefing</span>
           </button>
           <button
             type="button"
@@ -294,6 +405,226 @@ export function AssistantPage() {
           <UserCheck className="w-4 h-4" />
           <span>Request Human Reply</span>
         </button>
+      </div>
+
+      {showSlipTool ? (
+        <div className="bg-[#292929] border-[1.5px] border-[#43A842] rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#DDAA18]" />
+              <p className="text-xs font-extrabold uppercase tracking-wider text-white">
+                AI Custom UGX Slip Builder (Live Fixtures)
+              </p>
+            </div>
+            <span className="text-[10px] font-bold uppercase text-[#43A842]">
+              Grounded on Live Model
+            </span>
+          </div>
+
+          <form onSubmit={handleBuildAiSlip} className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase font-bold text-white/70 block">Bookmaker</span>
+              <select
+                value={slipBookmaker}
+                onChange={(e) => setSlipBookmaker(e.target.value)}
+                className="w-full min-h-[40px] px-2.5 rounded-xl bg-[#080808] border border-[#DDAA18]/40 text-white text-xs font-semibold"
+              >
+                {UGANDA_BOOKMAKERS.map((b) => (
+                  <option key={b.id} value={b.name}>
+                    {b.shortName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase font-bold text-white/70 block">Bankroll (UGX)</span>
+              <input
+                type="number"
+                min={1000}
+                step={1000}
+                value={slipBankroll}
+                onChange={(e) => setSlipBankroll(Math.max(1000, Number(e.target.value) || 50000))}
+                className="w-full min-h-[40px] px-2.5 rounded-xl bg-[#080808] border border-[#DDAA18]/40 text-white text-xs font-bold tabular-nums"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase font-bold text-white/70 block">Target Odds</span>
+              <input
+                type="number"
+                min={1.8}
+                max={20}
+                step={0.5}
+                value={slipTargetOdds}
+                onChange={(e) => setSlipTargetOdds(Math.max(1.5, Number(e.target.value) || 4.5))}
+                className="w-full min-h-[40px] px-2.5 rounded-xl bg-[#080808] border border-[#DDAA18]/40 text-white text-xs font-bold tabular-nums"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase font-bold text-white/70 block">Games</span>
+              <select
+                value={slipLegsCount}
+                onChange={(e) => setSlipLegsCount(Number(e.target.value))}
+                className="w-full min-h-[40px] px-2.5 rounded-xl bg-[#080808] border border-[#DDAA18]/40 text-white text-xs font-bold"
+              >
+                {[2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {n} Games
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="col-span-2 sm:col-span-3">
+              <input
+                type="text"
+                value={slipPreference}
+                onChange={(e) => setSlipPreference(e.target.value)}
+                placeholder="Style (e.g. Safe home wins, BTTS & Over 2.5 mix)"
+                className="w-full min-h-[40px] px-3 rounded-xl bg-[#080808] border border-[#DDAA18]/40 text-white text-xs"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={slipBuilding || isAssistantPaused}
+              className="col-span-2 sm:col-span-1 min-h-[40px] px-3 rounded-xl bg-[#DDAA18] text-[#080808] font-extrabold text-xs uppercase cursor-pointer disabled:opacity-50"
+            >
+              {slipBuilding ? 'Building...' : 'Build Slip'}
+            </button>
+          </form>
+
+          {builtSlip ? (
+            <div className="bg-[#080808] border border-[#DDAA18]/50 rounded-xl p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-[#DDAA18]">{builtSlip.title}</p>
+                  <p className="text-[11px] text-white/75">{builtSlip.strategySummary}</p>
+                </div>
+                <div className="text-right tabular-nums">
+                  <p className="text-xs font-extrabold text-[#43A842]">
+                    {builtSlip.combinedOdds.toFixed(2)}x Odds
+                  </p>
+                  <p className="text-[11px] text-white/75">
+                    Stake: {builtSlip.recommendedStakeUgx.toLocaleString()} UGX
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                {builtSlip.legs.map((leg) => (
+                  <div
+                    key={`${leg.leagueCode}-${leg.matchId}`}
+                    className="flex items-center justify-between gap-2 bg-[#161616] rounded-lg px-2.5 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-white truncate">
+                        {leg.homeName} vs {leg.awayName}
+                      </p>
+                      <p className="text-[11px] text-[#DDAA18] font-semibold">
+                        {leg.tip.replace(/^TIP:\s*/i, '')} · {leg.reason}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-extrabold text-white tabular-nums">
+                      @ {leg.odd}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <p className="text-[10px] text-white/60">{builtSlip.disclaimer}</p>
+                <button
+                  type="button"
+                  onClick={handleLoadBuiltSlip}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#43A842] text-white font-extrabold text-xs uppercase cursor-pointer"
+                >
+                  Load Into Smart Slip
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {briefingOpen ? (
+        <div className="bg-[#292929] border-[1.5px] border-[#DDAA18] rounded-2xl p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#DDAA18] flex items-center gap-1.5">
+              <Sun className="w-4 h-4" />
+              <span>Daily Morning Matchday Briefing</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setBriefingBusy(true);
+                void fetchMorningBriefing()
+                  .then((d) => setBriefingData(d))
+                  .catch((e) => setError(e?.message || 'Could not refresh briefing.'))
+                  .finally(() => setBriefingBusy(false));
+              }}
+              className="text-[11px] font-bold text-[#DDAA18] underline cursor-pointer"
+            >
+              {briefingBusy ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
+          {briefingBusy && !briefingData ? (
+            <p className="text-xs text-white/75">Preparing today’s live matchday briefing...</p>
+          ) : briefingData ? (
+            <div className="space-y-2.5 text-xs">
+              <p className="font-extrabold text-white text-sm">{briefingData.headline}</p>
+              <p className="text-white/85 leading-relaxed">{briefingData.summary}</p>
+              {briefingData.topPicks.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {briefingData.topPicks.map((p, idx) => (
+                    <div
+                      key={`${p.match}-${idx}`}
+                      className="bg-[#080808] border border-white/10 rounded-xl p-2.5 space-y-1"
+                    >
+                      <p className="font-bold text-white truncate">{p.match}</p>
+                      <p className="text-[#DDAA18] font-extrabold tabular-nums">
+                        {p.tip} @ {p.odd} ({p.confidence}%)
+                      </p>
+                      <p className="text-[11px] text-white/70">{p.angle}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {briefingData.riskWatch.length > 0 ? (
+                <ul className="space-y-1 text-[11px] text-white/75 list-disc pl-4">
+                  {briefingData.riskWatch.map((rw, idx) => (
+                    <li key={idx}>{rw}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="bg-[#292929] border border-[#42B874]/60 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <Phone className="w-4 h-4 text-[#42B874] shrink-0" />
+          <p className="text-xs text-white/90">
+            Need quick assistance? Call or WhatsApp{' '}
+            <span className="text-[#DDAA18] font-extrabold tabular-nums">
+              {APP_CONFIG.supportPhone}
+            </span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <a
+            href={APP_CONFIG.supportWhatsAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#42B874] text-[#080808] font-extrabold text-[11px] uppercase inline-flex items-center gap-1"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>WhatsApp</span>
+          </a>
+          <a
+            href={`tel:${APP_CONFIG.supportPhone}`}
+            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#080808] border border-[#DDAA18]/70 text-[#DDAA18] font-extrabold text-[11px] uppercase inline-flex items-center gap-1"
+          >
+            <Phone className="w-3.5 h-3.5" />
+            <span>Call</span>
+          </a>
+        </div>
       </div>
 
       {isAssistantPaused ? (

@@ -7,7 +7,7 @@ export function FloatingTelegramButton() {
   if (!siteContent.showTelegramButton) return null;
 
   return (
-    <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 w-full flex justify-center">
+    <div className="fixed bottom-[68px] md:bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 w-full flex justify-center">
       <a
         href={settings.telegramUrl}
         target="_blank"

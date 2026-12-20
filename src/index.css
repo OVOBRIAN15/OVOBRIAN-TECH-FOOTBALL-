@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -12,7 +13,206 @@
     color: #ffffff;
     font-family: var(--font-sans);
     overscroll-behavior-y: contain;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
+
+  html[data-theme="emerald"],
+  html[data-theme="emerald"] body {
+    background-color: #06180e;
+    color: #f0fdf4;
+  }
+
+  html[data-theme="cobalt"],
+  html[data-theme="cobalt"] body {
+    background-color: #070e1e;
+    color: #f8fafc;
+  }
+
+  html[data-theme="light"],
+  html[data-theme="light"] body {
+    background-color: #f3f6f2;
+    color: #111827;
+  }
+
+  html[data-theme="cream"],
+  html[data-theme="cream"] body {
+    background-color: #f7f2e7;
+    color: #1c1917;
+  }
+}
+
+/* Stadium Turf (emerald dark) theme surface refinements */
+html[data-theme="emerald"] .app-root-shell {
+  background-color: #06180e;
+  color: #f0fdf4;
+}
+
+html[data-theme="emerald"] header.bg-\[\#080808\]\/95,
+html[data-theme="emerald"] nav[aria-label="Mobile navigation bar"] {
+  background-color: rgba(6, 24, 14, 0.96);
+  border-color: rgba(66, 184, 116, 0.4);
+}
+
+html[data-theme="emerald"] aside.bg-\[\#080808\] {
+  background-color: #06180e;
+}
+
+html[data-theme="emerald"] main .bg-\[\#292929\] {
+  background-color: #0e2a1b;
+}
+
+html[data-theme="emerald"] main .bg-\[\#181818\],
+html[data-theme="emerald"] main .bg-\[\#141414\],
+html[data-theme="emerald"] main .bg-\[\#151515\],
+html[data-theme="emerald"] main .bg-\[\#171717\] {
+  background-color: #0a2115;
+}
+
+html[data-theme="emerald"] main .bg-\[\#080808\] {
+  background-color: #05130b;
+}
+
+/* Champions Night (cobalt navy dark) theme surface refinements */
+html[data-theme="cobalt"] .app-root-shell {
+  background-color: #070e1e;
+  color: #f8fafc;
+}
+
+html[data-theme="cobalt"] header.bg-\[\#080808\]\/95,
+html[data-theme="cobalt"] nav[aria-label="Mobile navigation bar"] {
+  background-color: rgba(7, 14, 30, 0.96);
+  border-color: rgba(96, 165, 250, 0.42);
+}
+
+html[data-theme="cobalt"] aside.bg-\[\#080808\] {
+  background-color: #070e1e;
+}
+
+html[data-theme="cobalt"] main .bg-\[\#292929\] {
+  background-color: #121e36;
+}
+
+html[data-theme="cobalt"] main .bg-\[\#181818\],
+html[data-theme="cobalt"] main .bg-\[\#141414\],
+html[data-theme="cobalt"] main .bg-\[\#151515\],
+html[data-theme="cobalt"] main .bg-\[\#171717\] {
+  background-color: #0d172b;
+}
+
+html[data-theme="cobalt"] main .bg-\[\#080808\] {
+  background-color: #050b17;
+}
+
+/* Light themes (Pitch Daylight + Matchday Paper) */
+html:not(.dark) header.bg-\[\#080808\]\/95 {
+  background-color: rgba(255, 255, 255, 0.96);
+  border-color: rgba(17, 24, 39, 0.12);
+}
+
+html[data-theme="cream"] header.bg-\[\#080808\]\/95 {
+  background-color: rgba(255, 253, 248, 0.96);
+  border-color: rgba(146, 64, 14, 0.18);
+}
+
+html[data-theme="light"] .app-root-shell {
+  background-color: #f3f6f2;
+  color: #111827;
+}
+
+html[data-theme="cream"] .app-root-shell {
+  background-color: #f7f2e7;
+  color: #1c1917;
+}
+
+html:not(.dark) main .bg-\[\#292929\] {
+  background-color: #ffffff;
+  color: #111827;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="cream"] main .bg-\[\#292929\] {
+  background-color: #fffdf8;
+  color: #1c1917;
+  box-shadow: 0 2px 10px rgba(120, 53, 15, 0.07);
+}
+
+html[data-theme="light"] main .bg-\[\#181818\],
+html[data-theme="light"] main .bg-\[\#141414\],
+html[data-theme="light"] main .bg-\[\#151515\],
+html[data-theme="light"] main .bg-\[\#171717\] {
+  background-color: #f4f7f4;
+  color: #111827;
+}
+
+html[data-theme="cream"] main .bg-\[\#181818\],
+html[data-theme="cream"] main .bg-\[\#141414\],
+html[data-theme="cream"] main .bg-\[\#151515\],
+html[data-theme="cream"] main .bg-\[\#171717\] {
+  background-color: #f2ead9;
+  color: #1c1917;
+}
+
+html[data-theme="light"] main .bg-\[\#080808\] {
+  background-color: #eef3ed;
+  color: #111827;
+}
+
+html[data-theme="cream"] main .bg-\[\#080808\] {
+  background-color: #ebe1cc;
+  color: #1c1917;
+}
+
+html:not(.dark) main .text-white,
+html:not(.dark) main .text-white\/90,
+html:not(.dark) main .text-white\/85,
+html:not(.dark) main .text-white\/80 {
+  color: #111827;
+}
+
+html:not(.dark) main .text-white\/75,
+html:not(.dark) main .text-white\/70,
+html:not(.dark) main .text-white\/65,
+html:not(.dark) main .text-white\/60,
+html:not(.dark) main .text-white\/55 {
+  color: #4b5563;
+}
+
+html[data-theme="light"] main .text-\[\#DDAA18\] {
+  color: #9a6b00;
+}
+
+html[data-theme="cream"] main .text-\[\#DDAA18\] {
+  color: #92400e;
+}
+
+html:not(.dark) main button.bg-\[\#DDAA18\],
+html:not(.dark) main a.bg-\[\#DDAA18\],
+html:not(.dark) main span.bg-\[\#DDAA18\] {
+  color: #080808;
+}
+
+html:not(.dark) main .border-white\/10,
+html:not(.dark) main .border-white\/15,
+html:not(.dark) main .border-white\/20 {
+  border-color: rgba(17, 24, 39, 0.14);
+}
+
+html:not(.dark) nav[aria-label="Mobile navigation bar"] {
+  background-color: rgba(255, 255, 255, 0.96);
+  border-color: rgba(202, 138, 4, 0.45);
+}
+
+html[data-theme="cream"] nav[aria-label="Mobile navigation bar"] {
+  background-color: rgba(255, 253, 248, 0.96);
+  border-color: rgba(180, 83, 9, 0.45);
+}
+
+html:not(.dark) nav[aria-label="Mobile navigation bar"] .text-white\/70 {
+  color: #4b5563;
+}
+
+html:not(.dark) nav[aria-label="Mobile navigation bar"] .text-\[\#DDAA18\] {
+  color: #9a6b00;
 }
 
 .tabular-nums {
@@ -28,3 +228,23 @@
   scrollbar-width: none;
 }
 
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .admin-print-area {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}

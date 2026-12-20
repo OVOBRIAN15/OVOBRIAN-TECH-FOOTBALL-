@@ -7,13 +7,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { SlipSelection } from '../types/football';
+import type { FootballMatch, SlipSelection } from '../types/football';
 
 const SLIP_STORAGE_KEY = 'ovobrian_custom_slip_v1';
 const STAKE_STORAGE_KEY = 'ovobrian_custom_slip_stake_v1';
 
 interface BetSlipContextValue {
   items: SlipSelection[];
+  poolMatches: FootballMatch[];
   stake: number;
   isOpen: boolean;
   combinedOdds: number;
@@ -22,6 +23,8 @@ interface BetSlipContextValue {
   closeSlip: () => void;
   hasSelection: (key: string) => boolean;
   toggleSelection: (item: SlipSelection) => void;
+  replaceSlipWithGenerated: (selections: SlipSelection[]) => void;
+  registerMatchPool: (matches: FootballMatch[]) => void;
   removeSelection: (key: string) => void;
   clearSlip: () => void;
   setStake: (next: number) => void;
@@ -44,14 +47,15 @@ function loadStoredStake(): number {
   try {
     const raw = window.localStorage.getItem(STAKE_STORAGE_KEY);
     const num = Number(raw);
-    return Number.isFinite(num) && num > 0 ? num : 10;
+    return Number.isFinite(num) && num > 0 ? num : 5000;
   } catch {
-    return 10;
+    return 5000;
   }
 }
 
 export function BetSlipProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<SlipSelection[]>(() => loadStoredItems());
+  const [poolMatches, setPoolMatches] = useState<FootballMatch[]>([]);
   const [stake, setStakeState] = useState<number>(() => loadStoredStake());
   const [isOpen, setIsOpen] = useState(false);
 
@@ -89,6 +93,28 @@ export function BetSlipProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const replaceSlipWithGenerated = useCallback((selections: SlipSelection[]) => {
+    setItems(selections);
+  }, []);
+
+  const registerMatchPool = useCallback((matches: FootballMatch[]) => {
+    if (!Array.isArray(matches) || matches.length === 0) return;
+    setPoolMatches((prev) => {
+      const merged = new Map<string, FootballMatch>();
+      for (const m of prev) {
+        if (m?.id && m.status?.state !== 'post') {
+          merged.set(`${m.leagueCode}-${m.id}`, m);
+        }
+      }
+      for (const m of matches) {
+        if (m?.id && m.status?.state !== 'post' && !m.isCustom) {
+          merged.set(`${m.leagueCode}-${m.id}`, m);
+        }
+      }
+      return Array.from(merged.values()).slice(0, 80);
+    });
+  }, []);
+
   const removeSelection = useCallback((key: string) => {
     setItems((prev) => prev.filter((it) => it.key !== key));
   }, []);
@@ -102,7 +128,7 @@ export function BetSlipProvider({ children }: { children: ReactNode }) {
       setStakeState(0);
       return;
     }
-    setStakeState(Math.min(100000, next));
+    setStakeState(Math.min(50000000, Math.round(next)));
   }, []);
 
   const combinedOdds = useMemo(() => {
@@ -121,6 +147,7 @@ export function BetSlipProvider({ children }: { children: ReactNode }) {
     <BetSlipContext.Provider
       value={{
         items,
+        poolMatches,
         stake,
         isOpen,
         combinedOdds,
@@ -129,6 +156,8 @@ export function BetSlipProvider({ children }: { children: ReactNode }) {
         closeSlip,
         hasSelection,
         toggleSelection,
+        replaceSlipWithGenerated,
+        registerMatchPool,
         removeSelection,
         clearSlip,
         setStake,

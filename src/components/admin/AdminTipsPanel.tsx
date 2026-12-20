@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
-  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   Pin,
+  PinOff,
   PlusCircle,
   RefreshCw,
+  RotateCcw,
   Save,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -31,10 +35,34 @@ const CATEGORY_OPTIONS: Array<{ id: TipCategory; label: string }> = [
   { id: 'tycoons-vip', label: "Tycoon's VIP" },
 ];
 
+function toDatetimeLocalValue(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
+interface TipDraft {
+  tip: string;
+  odd: string;
+  confidence: string;
+  outcome: 'pending' | 'won' | 'lost';
+  state: 'pre' | 'in' | 'post';
+  homeScore: string;
+  awayScore: string;
+  homeName: string;
+  awayName: string;
+  dateLocal: string;
+  venue: string;
+  overrideLeagueCode: string;
+  overrideCategory: TipCategory;
+}
+
 export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
   const [items, setItems] = useState<FootballMatch[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncingFixtures, setSyncingFixtures] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -51,7 +79,7 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
   const [cAway, setCAway] = useState('');
   const [cDate, setCDate] = useState(() => {
     const dt = new Date(Date.now() + 2 * 60 * 60 * 1000);
-    return dt.toISOString().slice(0, 16);
+    return toDatetimeLocalValue(dt.toISOString());
   });
   const [cTip, setCTip] = useState('TIP: Home Win');
   const [cOdd, setCOdd] = useState('2.15');
@@ -63,21 +91,9 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
   const [cOutcome, setCOutcome] = useState<'pending' | 'won' | 'lost'>('pending');
   const [creating, setCreating] = useState(false);
 
-  // Inline drafts keyed by `${category}-${leagueCode}-${id}`
-  const [drafts, setDrafts] = useState<
-    Record<
-      string,
-      {
-        tip: string;
-        odd: string;
-        confidence: string;
-        outcome: 'pending' | 'won' | 'lost';
-        state: 'pre' | 'in' | 'post';
-        homeScore: string;
-        awayScore: string;
-      }
-    >
-  >({});
+  // Inline drafts & expanded details keyed by `${category}-${leagueCode}-${id}`
+  const [drafts, setDrafts] = useState<Record<string, TipDraft>>({});
+  const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const itemKey = (m: FootballMatch) =>
@@ -101,7 +117,7 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
       const list: FootballMatch[] = Array.isArray(data?.items) ? data.items : [];
       setItems(list);
 
-      const nextDrafts: typeof drafts = {};
+      const nextDrafts: Record<string, TipDraft> = {};
       for (const m of list) {
         nextDrafts[itemKey(m)] = {
           tip: m.prediction?.tip || 'TIP: Home Win',
@@ -111,6 +127,12 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
           state: m.status?.state || 'pre',
           homeScore: String(m.home?.score ?? '0'),
           awayScore: String(m.away?.score ?? '0'),
+          homeName: m.home?.team?.shortName || m.home?.team?.name || '',
+          awayName: m.away?.team?.shortName || m.away?.team?.name || '',
+          dateLocal: toDatetimeLocalValue(m.date),
+          venue: m.venue || '',
+          overrideLeagueCode: m.leagueCode || 'eng.1',
+          overrideCategory: (m.category || 'daily-free-tips') as TipCategory,
         };
       }
       setDrafts(nextDrafts);
@@ -138,6 +160,32 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
       setError(err?.message || 'Could not sync live fixtures.');
     } finally {
       setSyncingFixtures(false);
+    }
+  };
+
+  const handleBulkAction = async (action: 'unhide_all' | 'unpin_all' | 'clear_overrides') => {
+    setBulkBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch('/api/admin/tips/bulk-action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+          'X-Admin-Session': adminToken,
+        },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Bulk action failed.');
+      setNotice(String(data?.message || 'Bulk tip update applied.'));
+      await loadTips();
+    } catch (err: any) {
+      setError(err?.message || 'Bulk action failed.');
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -264,54 +312,90 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-[#292929] border border-[#DDAA18]/70 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter tips by category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="min-h-[38px] px-3 rounded-xl bg-[#080808] border border-[#DDAA18]/50 text-white text-xs font-bold"
-          >
-            <option value="all">All Tip Sections</option>
-            {CATEGORY_OPTIONS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+      <div className="bg-[#292929] border border-[#DDAA18]/70 rounded-2xl p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter tips by category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="min-h-[38px] px-3 rounded-xl bg-[#080808] border border-[#DDAA18]/50 text-white text-xs font-bold"
+            >
+              <option value="all">All Tip Sections</option>
+              {CATEGORY_OPTIONS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label="Filter tips by state"
-            value={viewFilter}
-            onChange={(e) => setViewFilter(e.target.value as any)}
-            className="min-h-[38px] px-3 rounded-xl bg-[#080808] border border-[#DDAA18]/50 text-white text-xs font-bold"
-          >
-            <option value="all">All States</option>
-            <option value="active">Coming / Live</option>
-            <option value="ended">Ended / History</option>
-            <option value="pinned">Pinned Featured</option>
-            <option value="hidden">Hidden Tips</option>
-          </select>
+            <select
+              aria-label="Filter tips by state"
+              value={viewFilter}
+              onChange={(e) => setViewFilter(e.target.value as any)}
+              className="min-h-[38px] px-3 rounded-xl bg-[#080808] border border-[#DDAA18]/50 text-white text-xs font-bold"
+            >
+              <option value="all">All States</option>
+              <option value="active">Coming / Live</option>
+              <option value="ended">Ended / History</option>
+              <option value="pinned">Pinned Featured</option>
+              <option value="hidden">Hidden Tips</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={syncingFixtures}
+              onClick={() => void handleSyncLiveCategory()}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#080808] border border-[#DDAA18]/60 text-[#DDAA18] text-xs font-extrabold uppercase inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingFixtures ? 'animate-spin' : ''}`} />
+              <span>Sync Live Fixtures</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowCreateForm((v) => !v)}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#DDAA18] text-[#080808] text-xs font-extrabold uppercase inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>{showCreateForm ? 'Close Form' : 'Publish Custom Tip'}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Bulk Tip Actions */}
+        <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-white/10">
+          <span className="text-[11px] font-extrabold text-white/60 uppercase mr-1">
+            Bulk Controls:
+          </span>
           <button
             type="button"
-            disabled={syncingFixtures}
-            onClick={() => void handleSyncLiveCategory()}
-            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#080808] border border-[#DDAA18]/60 text-[#DDAA18] text-xs font-extrabold uppercase inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            disabled={bulkBusy}
+            onClick={() => void handleBulkAction('unhide_all')}
+            className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#080808] border border-white/20 text-white/85 text-[11px] font-bold uppercase inline-flex items-center gap-1 hover:border-[#DDAA18] cursor-pointer disabled:opacity-60"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncingFixtures ? 'animate-spin' : ''}`} />
-            <span>Sync Live Fixtures</span>
+            <Eye className="w-3 h-3 text-[#42B874]" />
+            <span>Unhide All</span>
           </button>
-
           <button
             type="button"
-            onClick={() => setShowCreateForm((v) => !v)}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#DDAA18] text-[#080808] text-xs font-extrabold uppercase inline-flex items-center gap-1.5 cursor-pointer"
+            disabled={bulkBusy}
+            onClick={() => void handleBulkAction('unpin_all')}
+            className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#080808] border border-white/20 text-white/85 text-[11px] font-bold uppercase inline-flex items-center gap-1 hover:border-[#DDAA18] cursor-pointer disabled:opacity-60"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>{showCreateForm ? 'Close Form' : 'Publish Custom Tip'}</span>
+            <PinOff className="w-3 h-3 text-[#FFA81D]" />
+            <span>Unpin All</span>
+          </button>
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onClick={() => void handleBulkAction('clear_overrides')}
+            className="min-h-[32px] px-2.5 py-1 rounded-lg bg-red-950/50 border border-red-500/40 text-red-200 text-[11px] font-bold uppercase inline-flex items-center gap-1 hover:border-red-400 cursor-pointer disabled:opacity-60"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Reset Overrides</span>
           </button>
         </div>
       </div>
@@ -552,7 +636,7 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
         ) : (
           filteredItems.map((m) => {
             const k = itemKey(m);
-            const d = drafts[k] || {
+            const d: TipDraft = drafts[k] || {
               tip: m.prediction?.tip || '',
               odd: m.prediction?.odd || '1.50',
               confidence: String(m.prediction?.confidence ?? 75),
@@ -560,8 +644,15 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
               state: m.status?.state || 'pre',
               homeScore: String(m.home?.score ?? '0'),
               awayScore: String(m.away?.score ?? '0'),
+              homeName: m.home?.team?.shortName || '',
+              awayName: m.away?.team?.shortName || '',
+              dateLocal: toDatetimeLocalValue(m.date),
+              venue: m.venue || '',
+              overrideLeagueCode: m.leagueCode || 'eng.1',
+              overrideCategory: (m.category || 'daily-free-tips') as TipCategory,
             };
             const isBusy = busyKey === k;
+            const showDetails = Boolean(expandedDetails[k]);
 
             return (
               <div
@@ -609,6 +700,22 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
+                      onClick={() =>
+                        setExpandedDetails((prev) => ({ ...prev, [k]: !prev[k] }))
+                      }
+                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#080808] border border-[#DDAA18]/45 text-[#DDAA18] text-[11px] font-bold uppercase inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <SlidersHorizontal className="w-3 h-3" />
+                      <span>Match Details</span>
+                      {showDetails ? (
+                        <ChevronUp className="w-3 h-3" />
+                      ) : (
+                        <ChevronDown className="w-3 h-3" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
                       disabled={isBusy}
                       onClick={() =>
                         void handleOverride(
@@ -654,6 +761,118 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
                     </button>
                   </div>
                 </div>
+
+                {showDetails ? (
+                  <div className="bg-[#080808] border border-[#DDAA18]/40 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#DDAA18] mb-0.5">
+                        Home Team Name
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={d.homeName}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [k]: { ...d, homeName: e.target.value },
+                          }))
+                        }
+                        className="w-full min-h-[34px] px-2.5 rounded-lg bg-[#292929] border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#DDAA18] mb-0.5">
+                        Away Team Name
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={d.awayName}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [k]: { ...d, awayName: e.target.value },
+                          }))
+                        }
+                        className="w-full min-h-[34px] px-2.5 rounded-lg bg-[#292929] border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#DDAA18] mb-0.5">
+                        Kickoff Date & Time
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={d.dateLocal}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [k]: { ...d, dateLocal: e.target.value },
+                          }))
+                        }
+                        className="w-full min-h-[34px] px-2.5 rounded-lg bg-[#292929] border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#DDAA18] mb-0.5">
+                        League Override
+                      </label>
+                      <select
+                        value={d.overrideLeagueCode}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [k]: { ...d, overrideLeagueCode: e.target.value },
+                          }))
+                        }
+                        className="w-full min-h-[34px] px-2 rounded-lg bg-[#292929] border border-white/15 text-white text-xs font-bold"
+                      >
+                        {SUPPORTED_LEAGUES.map((lg) => (
+                          <option key={lg.code} value={lg.code}>
+                            {lg.shortName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#DDAA18] mb-0.5">
+                        Move to Tip Section
+                      </label>
+                      <select
+                        value={d.overrideCategory}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [k]: { ...d, overrideCategory: e.target.value as TipCategory },
+                          }))
+                        }
+                        className="w-full min-h-[34px] px-2 rounded-lg bg-[#292929] border border-white/15 text-white text-xs font-bold"
+                      >
+                        {CATEGORY_OPTIONS.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#DDAA18] mb-0.5">
+                        Venue / Stadium Note
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={100}
+                        value={d.venue}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({ ...prev, [k]: { ...d, venue: e.target.value } }))
+                        }
+                        placeholder="Optional venue"
+                        className="w-full min-h-[34px] px-2.5 rounded-lg bg-[#292929] border border-white/15 text-white text-xs"
+                      />
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
                   <div className="sm:col-span-2">
@@ -772,7 +991,11 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
                   <button
                     type="button"
                     disabled={isBusy}
-                    onClick={() =>
+                    onClick={() => {
+                      const isoDate =
+                        d.dateLocal && !Number.isNaN(Date.parse(d.dateLocal))
+                          ? new Date(d.dateLocal).toISOString()
+                          : undefined;
                       void handleOverride(
                         m,
                         {
@@ -783,10 +1006,16 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
                           outcome: d.outcome,
                           homeScore: d.homeScore,
                           awayScore: d.awayScore,
+                          homeName: d.homeName.trim() || undefined,
+                          awayName: d.awayName.trim() || undefined,
+                          date: isoDate,
+                          venue: d.venue,
+                          overrideLeagueCode: d.overrideLeagueCode,
+                          overrideCategory: d.overrideCategory,
                         },
-                        `Saved updates for ${m.home.team.shortName} vs ${m.away.team.shortName}.`,
-                      )
-                    }
+                        `Saved all updates for ${d.homeName || m.home.team.shortName} vs ${d.awayName || m.away.team.shortName}.`,
+                      );
+                    }}
                     className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#DDAA18] text-[#080808] font-extrabold text-[11px] uppercase inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     {isBusy ? (
@@ -794,7 +1023,7 @@ export function AdminTipsPanel({ user, adminToken }: AdminTipsPanelProps) {
                     ) : (
                       <Save className="w-3.5 h-3.5" />
                     )}
-                    <span>Save Prediction / Result</span>
+                    <span>Save Prediction / Match</span>
                   </button>
                 </div>
               </div>

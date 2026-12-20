@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { SUPPORTED_LEAGUES } from '../config/appConfig';
+import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 
 interface LeagueSelectorProps {
   value: string;
@@ -11,9 +13,16 @@ export function LeagueSelector({
   onChange,
   includeAll = false,
 }: LeagueSelectorProps) {
-  const options = includeAll
-    ? [{ code: 'all', shortName: 'All Leagues' }, ...SUPPORTED_LEAGUES]
-    : SUPPORTED_LEAGUES;
+  const { runtimeConfig } = useAppPublicConfig();
+
+  const options = useMemo(() => {
+    const disabled = new Set(runtimeConfig.disabledLeagues);
+    const activeLeagues = SUPPORTED_LEAGUES.filter((l) => !disabled.has(l.code));
+    const list = activeLeagues.length > 0 ? activeLeagues : SUPPORTED_LEAGUES;
+    return includeAll
+      ? [{ code: 'all', shortName: 'All Leagues' }, ...list]
+      : list;
+  }, [includeAll, runtimeConfig.disabledLeagues]);
 
   return (
     <div

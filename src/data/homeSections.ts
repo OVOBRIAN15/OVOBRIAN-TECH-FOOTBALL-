@@ -99,4 +99,46 @@ export const HOME_SECTIONS: HomeSection[] = [
       },
     ],
   },
+  {
+    id: 'analytics-lab',
+    title: 'Analytics & Model Lab',
+    cards: [
+      {
+        id: 'best-matches',
+        title: 'Best Analysed Matches',
+        badge: 'ENGINE',
+        icon: 'target',
+        section: 'Analytics & Model Lab',
+        description:
+          'Top fixtures ranked by verified data completeness, multi-model agreement, and statistical consistency.',
+      },
+      {
+        id: 'model-dashboard',
+        title: 'Model Accuracy & Stats',
+        badge: 'DATA',
+        icon: 'activity',
+        section: 'Analytics & Model Lab',
+        description:
+          'Historical backtesting metrics, Brier calibration, league standings tables, and provider status.',
+      },
+      {
+        id: 'live-tracker',
+        title: 'Live Scores & Momentum',
+        badge: 'LIVE',
+        icon: 'radio',
+        section: 'Analytics & Model Lab',
+        description:
+          'Real-time in-play match scores, momentum pressure, live boxscores, and prediction tracking.',
+      },
+      {
+        id: 'tipster-leaderboard',
+        title: 'Tipster Leaderboard',
+        badge: 'FREE',
+        icon: 'trophy',
+        section: 'Analytics & Model Lab',
+        description:
+          'Community daily free tipster accuracy rankings, streaks, and verified pick logs.',
+      },
+    ],
+  },
 ];

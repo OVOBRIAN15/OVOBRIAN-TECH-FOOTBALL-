@@ -22,6 +22,10 @@
         "authProvider": { "type": "string", "enum": ["google", "password"] },
         "vipGranted": { "type": "boolean" },
         "vipTierNote": { "type": "string", "maxLength": 200 },
+        "vipExpiresAtIso": { "type": "string", "maxLength": 64 },
+        "referralCode": { "type": "string", "maxLength": 24 },
+        "referralsCount": { "type": "number" },
+        "referralBonusDaysEarned": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -73,6 +77,17 @@
         "contactEmail": { "type": "string", "minLength": 1, "maxLength": 254 },
         "contactHours": { "type": "string", "minLength": 1, "maxLength": 120 },
         "officeLocation": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mtnMomoNumber": { "type": "string", "maxLength": 32 },
+        "airtelMoneyNumber": { "type": "string", "maxLength": 32 },
+        "mtnAccountName": { "type": "string", "maxLength": 80 },
+        "airtelAccountName": { "type": "string", "maxLength": 80 },
+        "momoAccountName": { "type": "string", "maxLength": 80 },
+        "vipDailyUgx": { "type": "number" },
+        "vipWeeklyUgx": { "type": "number" },
+        "vipMonthlyUgx": { "type": "number" },
+        "vipLifetimeUgx": { "type": "number" },
+        "memberEmailReceiptsEnabled": { "type": "boolean" },
+        "referralBonusDays": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "telegramUrl", "telegramHandle", "contactEmail", "contactHours", "officeLocation", "updatedAt"]
@@ -262,6 +277,185 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "requesterType", "requesterUid", "contactEmail", "reason", "status", "createdAt"]
+    },
+    "BookmakerCode": {
+      "title": "BookmakerCode",
+      "description": "Admin-published official booking code for a licensed Ugandan betting site.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookmakerId": { "type": "string", "enum": ["betpawa", "fortebet", "gsb", "kagwirawo", "1xbet", "bongobongo"] },
+        "bookmakerName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "bookingCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "category": { "type": "string", "enum": ["daily-free-tips", "sure-odds-vip", "highstakers-vip", "fixed-draws-vip", "fixed-cs-vip", "fixed-ht-ft-vip", "tycoons-vip", "best-matches", "all"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "totalOdds": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "legsCount": { "type": "number" },
+        "legs": { "type": "array", "description": "Up to 20 match selections bundled inside this booking code." },
+        "notes": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "authorLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookmakerId", "bookmakerName", "bookingCode", "category", "title", "totalOdds", "legsCount", "legs", "notes", "active", "authorLabel", "createdAt", "updatedAt"]
+    },
+    "SharedSlip": {
+      "title": "SharedSlip",
+      "description": "Shareable in-app accumulator slip accessible by exact OVB slip code or public leaderboard.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorType": { "type": "string", "enum": ["guest", "user"] },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorLabel": { "type": "string", "maxLength": 50 },
+        "bookmakerId": { "type": "string", "enum": ["all", "betpawa", "fortebet", "gsb", "kagwirawo", "1xbet", "bongobongo"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "legsCount": { "type": "number" },
+        "combinedOdds": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "legs": { "type": "array", "description": "Up to 15 match selections included in this slip." },
+        "isPublic": { "type": "boolean" },
+        "upvotes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "creatorType", "creatorUid", "bookmakerId", "title", "legsCount", "combinedOdds", "legs", "createdAt"]
+    },
+    "SavedSlip": {
+      "title": "SavedSlip",
+      "description": "User saved UGX accumulator slip with settlement tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "bookmakerId": { "type": "string", "enum": ["betpawa", "fortebet", "gsb", "kagwirawo", "1xbet", "bongobongo"] },
+        "stakeUgx": { "type": "number" },
+        "combinedOdds": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "potentialPayoutUgx": { "type": "number" },
+        "legsCount": { "type": "number" },
+        "legs": { "type": "array", "description": "Up to 20 match legs inside the saved slip." },
+        "status": { "type": "string", "enum": ["pending", "won", "lost"] },
+        "settledAtIso": { "type": "string", "maxLength": 64 },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "title", "bookmakerId", "stakeUgx", "combinedOdds", "potentialPayoutUgx", "legsCount", "legs", "status", "createdAt", "updatedAt"]
+    },
+    "TipsterPick": {
+      "title": "TipsterPick",
+      "description": "Community daily free tipster pick entry for accuracy leaderboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "leagueCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "leagueName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "homeName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "awayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "matchDateIso": { "type": "string", "maxLength": 64 },
+        "tip": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "odd": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "confidence": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["pending", "won", "lost"] },
+        "finalScore": { "type": "string", "maxLength": 24 },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "authorName", "matchId", "leagueCode", "leagueName", "homeName", "awayName", "matchDateIso", "tip", "odd", "confidence", "outcome", "createdAt"]
+    },
+    "VipPaymentRequest": {
+      "title": "VipPaymentRequest",
+      "description": "Signed-in user's MTN MoMo or Airtel Money All-Access VIP pass payment reference awaiting admin verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userEmail": { "type": "string", "maxLength": 254 },
+        "planId": { "type": "string", "enum": ["daily", "weekly", "monthly", "lifetime"] },
+        "planLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "durationDays": { "type": "number" },
+        "amountUgx": { "type": "number" },
+        "network": { "type": "string", "enum": ["mtn", "airtel"] },
+        "payerPhone": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "transactionId": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 240 },
+        "expiresAtIso": { "type": "string", "maxLength": 64 },
+        "referralCodeUsed": { "type": "string", "maxLength": 24 },
+        "referralRewarded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "uid",
+        "userName",
+        "userEmail",
+        "planId",
+        "planLabel",
+        "durationDays",
+        "amountUgx",
+        "network",
+        "payerPhone",
+        "transactionId",
+        "notes",
+        "status",
+        "adminNote",
+        "expiresAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferralLeaderboardEntry": {
+      "title": "ReferralLeaderboardEntry",
+      "description": "Public non-PII referral leaderboard entry storing only first name, invite code, referral count, and bonus days earned.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "referralCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "referralsCount": { "type": "number" },
+        "referralBonusDaysEarned": { "type": "number" },
+        "milestoneBonusDaysEarned": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "referralCode", "referralsCount", "referralBonusDaysEarned", "updatedAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Admin-managed discount coupon code validated during in-app VIP checkout.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "discountPercent": { "type": "number" },
+        "active": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "discountPercent", "active", "note", "createdAt", "updatedAt"]
+    },
+    "MatchChatMessage": {
+      "title": "MatchChatMessage",
+      "description": "Real-time fan chat message inside the Live Match Center room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorType": { "type": "string", "enum": ["guest", "user"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "isVip": { "type": "boolean" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomId", "authorType", "authorUid", "authorName", "isVip", "text", "createdAt"]
     }
   },
   "firestore": {
@@ -309,6 +503,10 @@
       "schema": { "$ref": "#/entities/UserPreferences" },
       "description": "Synced user preferences per user."
     },
+    "/users/{userId}/savedSlips/{slipId}": {
+      "schema": { "$ref": "#/entities/SavedSlip" },
+      "description": "Saved UGX slips and auto-settled outcomes per user."
+    },
     "/users/{userId}/conversations/{conversationId}": {
       "schema": { "$ref": "#/entities/AssistantConversation" },
       "description": "Saved assistant conversation threads per user."
@@ -324,6 +522,34 @@
     "/dataDeletionRequests/{requestId}": {
       "schema": { "$ref": "#/entities/DataDeletionRequest" },
       "description": "User requests for personal data deletion."
+    },
+    "/bookmakerCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/BookmakerCode" },
+      "description": "Official booking codes published by admins for licensed Ugandan betting sites."
+    },
+    "/sharedSlips/{slipCode}": {
+      "schema": { "$ref": "#/entities/SharedSlip" },
+      "description": "Shareable app accumulator tickets and public leaderboard slips retrieved by code."
+    },
+    "/tipsterPicks/{pickId}": {
+      "schema": { "$ref": "#/entities/TipsterPick" },
+      "description": "Community daily free tipster challenge picks and verified outcomes."
+    },
+    "/vipPaymentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/VipPaymentRequest" },
+      "description": "Mobile Money All-Access VIP pass payment proofs submitted by signed-in members for admin approval."
+    },
+    "/referralLeaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/ReferralLeaderboardEntry" },
+      "description": "Public non-PII customer referral leaderboard (first name, invite code, referral counts, and bonus days earned)."
+    },
+    "/promoCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Admin-managed promo and discount coupon codes (exact-code get for active codes, admin-only list/write)."
+    },
+    "/matchChatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/MatchChatMessage" },
+      "description": "Real-time fan chat messages scoped by roomId for the Live Match Center Room."
     }
   }
 }

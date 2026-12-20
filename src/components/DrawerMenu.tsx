@@ -1,19 +1,33 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bell,
   Bot,
+  ChevronDown,
+  Crown,
+  Globe,
   Home,
+  Layers,
+  MessageCircle,
   MessageSquarePlus,
+  Palette,
+  Phone,
+  Radio,
   Send,
   Shield,
   ShieldCheck,
+  Trophy,
   UserCircle2,
   X,
 } from 'lucide-react';
+import { APP_CONFIG } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
+import { useLanguage } from '../context/LanguageContext';
+import { APP_THEME_OPTIONS, useTheme } from '../context/ThemeContext';
 import { HOME_SECTIONS } from '../data/homeSections';
 import type { HomeCardItem, PageRoute } from '../types/football';
+import { GoogleSignInButton } from './GoogleSignInButton';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface DrawerMenuProps {
   isOpen: boolean;
@@ -28,7 +42,10 @@ export function DrawerMenu({
   onClose,
   onNavigate,
 }: DrawerMenuProps) {
-  const { user, isAdmin, vipStatus } = useAppAuth();
+  const { user, isAdmin, vipStatus, signInWithGoogle } = useAppAuth();
+  const { theme, themeMeta, setTheme } = useTheme();
+  const { language, setLanguage, t } = useLanguage();
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const {
     settings,
     siteContent,
@@ -75,9 +92,33 @@ export function DrawerMenu({
   }> = [
     {
       id: 'account',
-      label: user ? 'Account & Cloud Sync' : 'Optional Sign In / Account',
+      label: user ? t('accountSync') : 'Optional Sign In / Account',
       badge: user ? (vipStatus?.vipGranted ? 'VIP' : 'SYNCED') : 'GUEST',
       icon: UserCircle2,
+    },
+    {
+      id: 'match-center',
+      label: t('matchCenterChat'),
+      badge: 'LIVE',
+      icon: Radio,
+    },
+    {
+      id: 'ticket-builder',
+      label: t('ticketBuilder'),
+      badge: 'TICKETS',
+      icon: Layers,
+    },
+    {
+      id: 'vip-checkout',
+      label: t('upgradeCheckout'),
+      badge: 'VIP',
+      icon: Crown,
+    },
+    {
+      id: 'referral-leaderboard',
+      label: t('referralLeaderboard'),
+      badge: 'REWARDS',
+      icon: Trophy,
     },
     ...(siteContent.assistantEnabled
       ? [
@@ -91,19 +132,19 @@ export function DrawerMenu({
       : []),
     {
       id: 'feedback',
-      label: 'Comments & Feedback',
+      label: t('commentsFeedback'),
       badge: 'SUPPORT',
       icon: MessageSquarePlus,
     },
     {
       id: 'privacy',
-      label: 'Privacy & Data Control',
+      label: t('privacyData'),
       badge: 'DATA',
       icon: Shield,
     },
     {
       id: 'admin',
-      label: 'Administrator Dashboard',
+      label: t('adminDashboard'),
       badge: isAdmin ? 'ADMIN' : 'LOCKED',
       icon: ShieldCheck,
     },
@@ -142,6 +183,23 @@ export function DrawerMenu({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {!user ? (
+            <div className="bg-[#161616] border border-[#DDAA18]/45 rounded-xl p-2.5 space-y-2">
+              <GoogleSignInButton
+                compact
+                label="Sign in with Google"
+                onClick={() => {
+                  void signInWithGoogle()
+                    .then(() => onClose())
+                    .catch(() => {
+                      onClose();
+                      onNavigate('account');
+                    });
+                }}
+              />
+            </div>
+          ) : null}
+
           <div className="space-y-2">
             <button
               type="button"
@@ -174,6 +232,91 @@ export function DrawerMenu({
                 </span>
               </button>
             ) : null}
+
+            <div className="rounded-xl bg-[#292929] border border-[#DDAA18]/40 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={themeMenuOpen}
+                onClick={() => setThemeMenuOpen((prev) => !prev)}
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-white/90 hover:bg-white/5 transition cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-[#DDAA18]" />
+                  <span>Display Theme</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-[10px] font-extrabold text-[#DDAA18] uppercase">
+                    {themeMeta.shortLabel}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#DDAA18] transition-transform ${
+                      themeMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              </button>
+              {themeMenuOpen ? (
+                <div className="px-3 pb-3 pt-1 grid grid-cols-2 gap-1.5 border-t border-white/10">
+                  {APP_THEME_OPTIONS.map((opt) => {
+                    const active = theme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setTheme(opt.id);
+                          setThemeMenuOpen(false);
+                        }}
+                        className={`min-h-[34px] px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-between gap-1.5 border cursor-pointer transition ${
+                          active
+                            ? 'bg-[#DDAA18] text-[#080808] border-[#DDAA18]'
+                            : 'bg-[#141414] text-white/85 border-white/10 hover:border-[#DDAA18]/50'
+                        }`}
+                      >
+                        <span className="truncate">{opt.shortLabel}</span>
+                        <span className="inline-flex items-center gap-0.5 shrink-0">
+                          {opt.swatches.map((hex, i) => (
+                            <span
+                              key={i}
+                              className="w-2 h-2 rounded-full border border-white/25"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="rounded-xl bg-[#292929] border border-[#DDAA18]/40 px-3 py-2 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-xs font-bold text-white/90">
+                <Globe className="w-4 h-4 text-[#DDAA18]" />
+                <span>{t('language')}</span>
+              </span>
+              <div className="flex items-center gap-1 bg-[#141414] p-0.5 rounded-lg">
+                {(
+                  [
+                    { id: 'en', label: 'EN' },
+                    { id: 'lg', label: 'Luganda' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setLanguage(opt.id)}
+                    className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer transition ${
+                      language === opt.id
+                        ? 'bg-[#DDAA18] text-[#080808]'
+                        : 'text-white/70 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -257,8 +400,33 @@ export function DrawerMenu({
           ))}
         </nav>
 
-        {siteContent.showTelegramButton ? (
-          <div className="p-4 border-t border-[#292929]">
+        <div className="p-4 border-t border-[#292929] space-y-2.5">
+          <PWAInstallButton fullWidth />
+          <div className="bg-[#141414] border border-[#DDAA18]/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] font-extrabold text-[#DDAA18] uppercase tracking-wider">
+                Assistance Desk
+              </p>
+              <a
+                href={`tel:${APP_CONFIG.supportPhone}`}
+                className="text-xs font-bold text-white hover:text-[#DDAA18] tabular-nums inline-flex items-center gap-1 mt-0.5"
+              >
+                <Phone className="w-3 h-3 text-[#42B874]" />
+                <span>{APP_CONFIG.supportPhone}</span>
+              </a>
+            </div>
+            <a
+              href={APP_CONFIG.supportWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="WhatsApp Assistance"
+              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#42B874] text-[#080808] font-extrabold text-[11px] uppercase inline-flex items-center gap-1 shrink-0"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>Chat</span>
+            </a>
+          </div>
+          {siteContent.showTelegramButton ? (
             <a
               href={settings.telegramUrl}
               target="_blank"
@@ -268,8 +436,8 @@ export function DrawerMenu({
               <Send className="w-4 h-4" />
               <span>{siteContent.telegramButtonLabel}</span>
             </a>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </aside>
     </div>
   );
