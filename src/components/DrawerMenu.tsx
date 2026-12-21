@@ -4,6 +4,7 @@ import {
   Bot,
   ChevronDown,
   Crown,
+  Download,
   Globe,
   Home,
   Layers,
@@ -28,6 +29,9 @@ import { HOME_SECTIONS } from '../data/homeSections';
 import type { HomeCardItem, PageRoute } from '../types/football';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { PWAInstallButton } from './PWAInstallButton';
+
+const ANDROID_APK_URL =
+  'https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/download/CorrectScore/CORRECT.SCORE.apk';
 
 interface DrawerMenuProps {
   isOpen: boolean;
@@ -402,6 +406,20 @@ export function DrawerMenu({
 
         <div className="p-4 border-t border-[#292929] space-y-2.5">
           <PWAInstallButton fullWidth />
+          <a
+            href={ANDROID_APK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 bg-[#141414] border border-[#DDAA18]/60 hover:border-[#DDAA18] hover:bg-[#1e1e1e] text-[#DDAA18] font-extrabold text-xs uppercase tracking-wider transition-colors"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <Download className="w-4 h-4 shrink-0" />
+              <span className="truncate">Download Android APK</span>
+            </span>
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#DDAA18]/15 border border-[#DDAA18]/40 text-[#DDAA18] shrink-0 tabular-nums">
+              11.9 MB
+            </span>
+          </a>
           <div className="bg-[#141414] border border-[#DDAA18]/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[10px] font-extrabold text-[#DDAA18] uppercase tracking-wider">

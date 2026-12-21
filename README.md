@@ -1,8 +1,13 @@
-OVOBRIAN TECH
+# OVOBRIAN TECH FOOTBALL
+
 A modern, mobile-first football information and match-analysis platform built around a premium black-and-gold experience.
-Project status: In development
-Android APK: Coming soon — an installable release will be linked here once it has been built, signed, and published.
-About
+
+[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-v1.0.0_(11.9_MB)-DDAA18?style=for-the-badge&logo=android&logoColor=080808)](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/download/CorrectScore/CORRECT.SCORE.apk)
+
+- **Project status:** Live & actively updated
+- **Android APK (v1.0.0 · 11.9 MB):** [Download `CORRECT.SCORE.apk`](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/download/CorrectScore/CORRECT.SCORE.apk) · [View Release Page](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/tag/CorrectScore)
+
+## About
 OVOBRIAN TECH brings football fixtures, match information, team statistics, historical results, and an in-app assistant together in one application.
 The project is being developed with a responsive web experience first, with Android packaging and public app distribution planned as a subsequent release.
 Features
@@ -29,13 +34,16 @@ Add screenshots of the current application in a screenshots/ folder, then update
 Try the application
 Add your deployed website URL here when it is ready:
 Web app: Coming soon
-Download the Android app
-APK download: Coming soon
-When the first Android release is ready, it will be published under the repository's GitHub Releases page.
-Open the Releases page.
-Choose the latest stable release.
-Download the APK asset.
-Follow Android's installation prompts.
+## Download the Android app
+
+- **Direct APK download:** [`CORRECT.SCORE.apk` (v1.0.0 · 11.9 MB)](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/download/CorrectScore/CORRECT.SCORE.apk)
+- **GitHub Release page:** [Correct Score v1.0.0](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/tag/CorrectScore)
+
+How to install:
+1. Tap the **Download `CORRECT.SCORE.apk`** link above (or open the [Release page](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/tag/CorrectScore)).
+2. Wait for `CORRECT.SCORE.apk` to finish downloading.
+3. Open the downloaded file on your Android phone and follow the installation prompts (allow "Install unknown apps" if asked).
+
 Only download releases published from this official repository.
 Development
 This project is actively being developed. Features, interface details, integrations, and compatibility may change between releases.
@@ -49,25 +57,16 @@ Install dependencies using the package manager and lockfile used by the project.
 Configure required environment variables using the project's example environment file or setup documentation.
 Start the development server using the script defined in package.json.
 Security: Never commit API keys, passwords, signing keys, private tokens, or production secrets. Keep them in local environment files that are excluded from Git, or in your hosting provider's secret manager.
-Roadmap
-[x]
-Establish the OVOBRIAN TECH project and visual direction
-[ ]
-Complete and verify core application features
-[ ]
-Verify football data sources and time-zone handling
-[ ]
-Complete assistant response and chat experience
-[ ]
-Verify optional authentication and data persistence
-[ ]
-Test feedback and email notification delivery
-[ ]
-Package and test the Android application
-[ ]
-Publish a signed Android APK through GitHub Releases
-[ ]
-Add the official APK download link to the application
+## Roadmap
+- [x] Establish the OVOBRIAN TECH project and visual direction
+- [ ] Complete and verify core application features
+- [ ] Verify football data sources and time-zone handling
+- [ ] Complete assistant response and chat experience
+- [ ] Verify optional authentication and data persistence
+- [ ] Test feedback and email notification delivery
+- [x] Package and test the Android application
+- [x] Publish the Android APK through GitHub Releases
+- [x] Add the official APK download link to the application and README
 Feedback and contact
 For project questions, suggestions, or support, use the application's feedback feature when available.
 Project contact: tumusiimeryanpro@gmail.com
