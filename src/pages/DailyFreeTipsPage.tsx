@@ -391,7 +391,7 @@ export function DailyFreeTipsPage({
                 { id: 'my-teams', label: `${t('myTeams')} (${myTeamsCount})`, star: true },
                 { id: 'value-drops', label: 'Value & Drops' },
                 { id: '1x2', label: '1X2 (Home / Draw / Away)' },
-                { id: 'draws', label: 'Draw Alerts (29%+)' },
+                { id: 'draws', label: 'Draw Alerts (33%+)' },
                 { id: 'goals', label: 'BTTS & O/U 2.5' },
               ] as const
             ).map((mTab) => {

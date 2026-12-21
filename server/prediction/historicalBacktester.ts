@@ -202,11 +202,15 @@ export async function getWalkForwardHistoricalBacktest(): Promise<HistoricalWalk
           const probH = pH / sum;
           const probD = pD / sum;
           const probA = pA / sum;
+          const totalXg = lambdaH + lambdaA;
+          const pUnder35 =
+            Math.exp(-totalXg) *
+            (1 + totalXg + Math.pow(totalXg, 2) / 2 + Math.pow(totalXg, 3) / 6);
           let tip = 'TIP: Over 1.5 Goals';
-          let marketProb = Math.min(0.88, 1 - poissonPmf(lambdaH + lambdaA, 0) - poissonPmf(lambdaH + lambdaA, 1));
+          let marketProb = Math.min(0.88, 1 - poissonPmf(totalXg, 0) - poissonPmf(totalXg, 1));
           let won = g.homeScore + g.awayScore >= 2;
 
-          if (Math.abs(probH - probA) < 0.12 && probD >= 0.29) {
+          if (Math.abs(probH - probA) < 0.06 && probD >= 0.345 && totalXg <= 2.35) {
             tip = 'TIP: Draw';
             marketProb = probD;
             won = g.homeScore === g.awayScore;
@@ -218,14 +222,18 @@ export async function getWalkForwardHistoricalBacktest(): Promise<HistoricalWalk
             tip = 'TIP: Away Win';
             marketProb = probA;
             won = g.awayScore > g.homeScore;
-          } else if (probD >= 0.29) {
-            tip = 'TIP: Draw';
-            marketProb = probD;
-            won = g.homeScore === g.awayScore;
-          } else if (probH + probD >= probA + probD && probH + probD >= 0.68) {
+          } else if (probH + probD >= probA + probD && probH + probD >= 0.66) {
             tip = 'TIP: Home or Draw';
             marketProb = probH + probD;
             won = g.homeScore >= g.awayScore;
+          } else if (probA + probD >= 0.66) {
+            tip = 'TIP: Away or Draw';
+            marketProb = probA + probD;
+            won = g.awayScore >= g.homeScore;
+          } else if (totalXg <= 2.65 && pUnder35 >= 0.68) {
+            tip = 'TIP: Under 3.5 Goals';
+            marketProb = pUnder35;
+            won = g.homeScore + g.awayScore <= 3;
           }
 
           const confidence = Math.max(50, Math.min(89, Math.round(44 + marketProb * 52)));

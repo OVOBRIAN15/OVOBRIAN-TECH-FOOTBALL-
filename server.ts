@@ -1572,7 +1572,7 @@ function evaluateCsInsight(
 function buildExtraPredictionSignals(m: MatchPoissonModel) {
   const gapPct = Math.abs(m.probabilities.home - m.probabilities.away);
   const drawPct = m.probabilities.draw;
-  const drawAlertActive = drawPct >= 29 && gapPct < 12;
+  const drawAlertActive = drawPct >= 33 && gapPct < 9;
 
   const bttsYes = m.pBts >= 0.5;
   const bttsProbPct = Math.round((bttsYes ? m.pBts : 1 - m.pBts) * 100);
@@ -1687,158 +1687,301 @@ function computePredictionForCategory(
   let confidence: number;
   let altScores: ExactScoreOptionServer[] | undefined;
 
+  const gap = Math.abs(m.pHomeWin - m.pAwayWin);
+  const pUnder35 =
+    Math.exp(-m.expectedGoals) *
+    (1 +
+      m.expectedGoals +
+      Math.pow(m.expectedGoals, 2) / 2 +
+      Math.pow(m.expectedGoals, 3) / 6);
+  const pMg13 =
+    Math.exp(-m.expectedGoals) *
+    (m.expectedGoals +
+      Math.pow(m.expectedGoals, 2) / 2 +
+      Math.pow(m.expectedGoals, 3) / 6);
+  const pHomeCleanSheet = Math.exp(-m.lambdaAway);
+  const pAwayCleanSheet = Math.exp(-m.lambdaHome);
+  const pBttsNo = Math.max(0.05, 1 - m.pBts);
+
   switch (category) {
     case 'sure-odds-vip': {
-      // Sure Odds VIP: prioritize straight Home/Away Win & balanced Draws alongside value combos
-      const gap = Math.abs(m.pHomeWin - m.pAwayWin);
-      if (gap < 0.12 && m.pDraw >= 0.29) {
-        tip = 'TIP: Draw';
-        odd = clampOdd(2.85, 3.55, (1 / Math.max(0.27, m.pDraw)) * 0.93);
-        confidence = clampConfidence(58, 78, 38 + m.pDraw * 96);
-        break;
-      }
-
-      const candidates = [
+      // Sure Odds VIP: prioritize high-probability straight winners, Double Chance & safe goal bands.
+      // Never force weak 29% draws or spam Both Score & Over 2.5.
+      const candidates: Array<{ tip: string; prob: number; score: number; odd: string }> = [
         {
           tip: 'TIP: Home Win',
           prob: m.pHomeWin,
-          score: m.pHomeWin >= 0.45 && m.pHomeWin - m.pAwayWin >= 0.08 ? m.pHomeWin + 0.14 : m.pHomeWin,
-          odd: clampOdd(1.75, 2.45, (1 / Math.max(0.36, m.pHomeWin)) * 0.94),
+          score: m.pHomeWin >= 0.46 && m.pHomeWin - m.pAwayWin >= 0.09 ? m.pHomeWin + 0.16 : m.pHomeWin * 0.85,
+          odd: clampOdd(1.38, 2.35, (1 / Math.max(0.36, m.pHomeWin)) * 0.94),
         },
         {
           tip: 'TIP: Away Win',
           prob: m.pAwayWin,
-          score: m.pAwayWin >= 0.43 && m.pAwayWin - m.pHomeWin >= 0.08 ? m.pAwayWin + 0.14 : m.pAwayWin,
-          odd: clampOdd(1.85, 2.55, (1 / Math.max(0.35, m.pAwayWin)) * 0.94),
+          score: m.pAwayWin >= 0.44 && m.pAwayWin - m.pHomeWin >= 0.09 ? m.pAwayWin + 0.16 : m.pAwayWin * 0.85,
+          odd: clampOdd(1.42, 2.45, (1 / Math.max(0.35, m.pAwayWin)) * 0.94),
+        },
+        {
+          tip: 'TIP: Home or Draw',
+          prob: m.pHomeOrDraw,
+          score: gap < 0.14 && m.pHomeOrDraw >= 0.72 ? m.pHomeOrDraw - 0.08 : m.pHomeOrDraw * 0.72,
+          odd: clampOdd(1.25, 1.62, (1 / Math.max(0.62, m.pHomeOrDraw)) * 0.94),
+        },
+        {
+          tip: 'TIP: Away or Draw',
+          prob: m.pAwayOrDraw,
+          score: gap < 0.14 && m.pAwayOrDraw >= 0.7 ? m.pAwayOrDraw - 0.08 : m.pAwayOrDraw * 0.72,
+          odd: clampOdd(1.28, 1.68, (1 / Math.max(0.6, m.pAwayOrDraw)) * 0.94),
         },
         {
           tip: 'TIP: Home & Over 1.5',
           prob: m.pHomeAndOver15,
-          score: m.pHomeAndOver15,
-          odd: clampOdd(2.05, 2.45, (1 / Math.max(0.32, m.pHomeAndOver15)) * 0.94),
+          score: m.expectedGoals >= 2.45 ? m.pHomeAndOver15 + 0.08 : m.pHomeAndOver15 * 0.8,
+          odd: clampOdd(1.85, 2.45, (1 / Math.max(0.34, m.pHomeAndOver15)) * 0.94),
         },
         {
           tip: 'TIP: Away & Over 1.5',
           prob: m.pAwayAndOver15,
-          score: m.pAwayAndOver15,
-          odd: clampOdd(2.1, 2.48, (1 / Math.max(0.3, m.pAwayAndOver15)) * 0.94),
+          score: m.expectedGoals >= 2.45 ? m.pAwayAndOver15 + 0.08 : m.pAwayAndOver15 * 0.8,
+          odd: clampOdd(1.9, 2.5, (1 / Math.max(0.32, m.pAwayAndOver15)) * 0.94),
         },
         {
+          tip: 'TIP: Under 3.5 Goals',
+          prob: pUnder35,
+          score: m.expectedGoals <= 2.35 && pUnder35 >= 0.72 ? pUnder35 - 0.12 : 0,
+          odd: clampOdd(1.28, 1.68, (1 / Math.max(0.58, pUnder35)) * 0.94),
+        },
+        {
+          tip: 'TIP: Over 1.5 Goals',
+          prob: m.pOver15,
+          score: m.expectedGoals >= 2.6 && m.pOver15 >= 0.74 ? m.pOver15 - 0.14 : 0,
+          odd: clampOdd(1.25, 1.55, (1 / Math.max(0.64, m.pOver15)) * 0.94),
+        },
+      ];
+
+      if (m.expectedGoals >= 3.1 && m.pBts >= 0.58 && m.pOver25 >= 0.6) {
+        candidates.push({
           tip: 'TIP: Both Score & Over 2.5',
           prob: m.pBtsAndOver25,
-          score: m.pBtsAndOver25,
-          odd: clampOdd(2.1, 2.48, (1 / Math.max(0.33, m.pBtsAndOver25)) * 0.94),
-        },
-      ].sort((a, b) => b.score - a.score);
+          score: m.pBtsAndOver25 + 0.05,
+          odd: clampOdd(1.95, 2.45, (1 / Math.max(0.35, m.pBtsAndOver25)) * 0.94),
+        });
+      }
 
+      candidates.sort((a, b) => b.score - a.score);
       const best = candidates[0];
       tip = best.tip;
       odd = best.odd;
-      confidence = clampConfidence(62, 86, 44 + best.prob * 72);
+      confidence = clampConfidence(64, 88, 45 + best.prob * 64);
       break;
     }
 
     case 'highstakers-vip': {
-      // Highstakers VIP (~2.55 - 3.35 per leg)
-      const candidates = [
+      // Highstakers VIP: diversified value markets matching each fixture's actual goal profile.
+      // Strictly gate Over 2.5 & BTTS combos so they NEVER flood every match.
+      const candidates: Array<{ tip: string; prob: number; score: number; odd: string }> = [
+        {
+          tip: 'TIP: Home & Over 1.5',
+          prob: m.pHomeAndOver15,
+          score: m.pHomeWin >= 0.44 && m.expectedGoals >= 2.2 ? m.pHomeAndOver15 : 0,
+          odd: clampOdd(1.95, 2.65, (1 / Math.max(0.33, m.pHomeAndOver15)) * 0.93),
+        },
+        {
+          tip: 'TIP: Away & Over 1.5',
+          prob: m.pAwayAndOver15,
+          score: m.pAwayWin >= 0.42 && m.expectedGoals >= 2.2 ? m.pAwayAndOver15 : 0,
+          odd: clampOdd(2.05, 2.75, (1 / Math.max(0.31, m.pAwayAndOver15)) * 0.93),
+        },
+        {
+          tip: 'TIP: Home & Under 2.5',
+          prob: Math.max(0.1, m.pHomeWin * (1 - m.pOver25) * 1.1),
+          score: m.pHomeWin >= 0.4 && m.expectedGoals <= 2.35 ? m.pHomeWin * m.pUnder25 * 1.35 : 0,
+          odd: clampOdd(2.65, 3.45, (1 / Math.max(0.24, m.pHomeWin * m.pUnder25)) * 0.9),
+        },
+        {
+          tip: 'TIP: Away & Under 2.5',
+          prob: Math.max(0.1, m.pAwayWin * (1 - m.pOver25) * 1.1),
+          score: m.pAwayWin >= 0.38 && m.expectedGoals <= 2.35 ? m.pAwayWin * m.pUnder25 * 1.35 : 0,
+          odd: clampOdd(2.75, 3.55, (1 / Math.max(0.23, m.pAwayWin * m.pUnder25)) * 0.9),
+        },
+        {
+          tip: 'TIP: Home Clean Sheet',
+          prob: pHomeCleanSheet,
+          score: pHomeCleanSheet >= 0.42 ? pHomeCleanSheet * 0.92 : 0,
+          odd: clampOdd(1.95, 2.75, (1 / Math.max(0.32, pHomeCleanSheet)) * 0.92),
+        },
+        {
+          tip: 'TIP: Away Clean Sheet',
+          prob: pAwayCleanSheet,
+          score: pAwayCleanSheet >= 0.4 ? pAwayCleanSheet * 0.92 : 0,
+          odd: clampOdd(2.15, 3.05, (1 / Math.max(0.28, pAwayCleanSheet)) * 0.92),
+        },
+        {
+          tip: 'TIP: Under 2.5 Goals',
+          prob: m.pUnder25,
+          score: m.expectedGoals <= 2.2 && m.pUnder25 >= 0.56 ? m.pUnder25 * 0.85 : 0,
+          odd: clampOdd(1.65, 2.25, (1 / Math.max(0.42, m.pUnder25)) * 0.93),
+        },
+        {
+          tip: 'TIP: BTTS No',
+          prob: pBttsNo,
+          score: pBttsNo >= 0.56 ? pBttsNo * 0.8 : 0,
+          odd: clampOdd(1.75, 2.35, (1 / Math.max(0.4, pBttsNo)) * 0.93),
+        },
         {
           tip: 'TIP: Home & Both Score',
           prob: m.pHomeAndBts,
+          score: m.pHomeWin >= 0.44 && m.pBts >= 0.52 ? m.pHomeAndBts * 1.15 : 0,
           odd: clampOdd(2.65, 3.35, (1 / Math.max(0.24, m.pHomeAndBts)) * 0.92),
-        },
-        {
-          tip: 'TIP: Home & Over 2.5',
-          prob: m.pHomeAndOver25,
-          odd: clampOdd(2.55, 3.2, (1 / Math.max(0.26, m.pHomeAndOver25)) * 0.92),
         },
         {
           tip: 'TIP: Away & Both Score',
           prob: m.pAwayAndBts,
+          score: m.pAwayWin >= 0.42 && m.pBts >= 0.52 ? m.pAwayAndBts * 1.15 : 0,
           odd: clampOdd(2.75, 3.35, (1 / Math.max(0.23, m.pAwayAndBts)) * 0.92),
         },
         {
-          tip: 'TIP: Away & Over 2.5',
-          prob: m.pAwayAndOver25,
-          odd: clampOdd(2.6, 3.25, (1 / Math.max(0.25, m.pAwayAndOver25)) * 0.92),
+          tip: 'TIP: Home Win',
+          prob: m.pHomeWin,
+          score: m.pHomeWin >= 0.42 && m.pHomeWin <= 0.58 ? m.pHomeWin * 0.88 : m.pHomeWin * 0.5,
+          odd: clampOdd(1.75, 2.45, (1 / Math.max(0.38, m.pHomeWin)) * 0.94),
         },
         {
+          tip: 'TIP: Away Win',
+          prob: m.pAwayWin,
+          score: m.pAwayWin >= 0.4 && m.pAwayWin <= 0.56 ? m.pAwayWin * 0.88 : m.pAwayWin * 0.5,
+          odd: clampOdd(1.85, 2.6, (1 / Math.max(0.36, m.pAwayWin)) * 0.94),
+        },
+        {
+          tip: 'TIP: Multigoals 1-3',
+          prob: pMg13,
+          score: m.expectedGoals <= 2.55 && pMg13 >= 0.62 ? pMg13 * 0.68 : 0,
+          odd: clampOdd(1.42, 1.85, (1 / Math.max(0.54, pMg13)) * 0.94),
+        },
+      ];
+
+      if (m.expectedGoals >= 3.1 && m.pBts >= 0.58 && m.pOver25 >= 0.6) {
+        candidates.push({
           tip: 'TIP: Both Score & Over 2.5',
           prob: m.pBtsAndOver25,
-          odd: clampOdd(2.55, 3.1, (1 / Math.max(0.28, m.pBtsAndOver25)) * 0.92),
-        },
-      ].sort((a, b) => b.prob - a.prob);
+          score: m.pBtsAndOver25 * 1.12,
+          odd: clampOdd(2.05, 2.65, (1 / Math.max(0.33, m.pBtsAndOver25)) * 0.92),
+        });
+      }
+      if (m.expectedGoals >= 2.85 && m.pHomeAndOver25 >= 0.34) {
+        candidates.push({
+          tip: 'TIP: Home & Over 2.5',
+          prob: m.pHomeAndOver25,
+          score: m.pHomeAndOver25 * 1.15,
+          odd: clampOdd(2.35, 3.1, (1 / Math.max(0.27, m.pHomeAndOver25)) * 0.92),
+        });
+      }
+      if (m.expectedGoals >= 2.85 && m.pAwayAndOver25 >= 0.32) {
+        candidates.push({
+          tip: 'TIP: Away & Over 2.5',
+          prob: m.pAwayAndOver25,
+          score: m.pAwayAndOver25 * 1.15,
+          odd: clampOdd(2.45, 3.2, (1 / Math.max(0.26, m.pAwayAndOver25)) * 0.92),
+        });
+      }
 
+      candidates.sort((a, b) => b.score - a.score);
       const best = candidates[0];
       tip = best.tip;
       odd = best.odd;
-      confidence = clampConfidence(55, 79, 42 + best.prob * 85);
+      confidence = clampConfidence(58, 82, 44 + best.prob * 66);
       break;
     }
 
     case 'fixed-draws-vip': {
-      // Fixed Draws VIP: surface straight Draws clearly when balanced / 29%+
-      if (m.pDraw >= 0.285 && Math.abs(m.pHomeWin - m.pAwayWin) < 0.14) {
-        tip = 'TIP: Draw';
-        odd = clampOdd(2.95, 3.55, (1 / Math.max(0.22, m.pDraw)) * 0.92);
-        confidence = clampConfidence(52, 74, 38 + m.pDraw * 85);
-      } else if (m.pDrawAndBts >= 0.145 && m.expectedGoals >= 2.55) {
-        tip = 'TIP: Draw & Both Score';
-        odd = clampOdd(3.45, 3.95, (1 / Math.max(0.18, m.pDrawAndBts)) * 0.88);
-        confidence = clampConfidence(46, 68, 38 + m.pDraw * 62 + m.pBts * 14);
-      } else if (m.pDrawAndUnder25 >= m.pDraw * 0.65 && m.expectedGoals <= 2.25) {
+      // Fixed Draws VIP: prioritize realistic low-scoring Draws & Draw & Under 2.5.
+      // Strictly gate Draw & Both Score so it never floods 60%+ of fixtures.
+      if (m.expectedGoals <= 2.38 && m.pDrawAndUnder25 >= 0.16 && gap < 0.16) {
         tip = 'TIP: Draw & Under 2.5';
-        odd = clampOdd(3.25, 3.75, (1 / Math.max(0.2, m.pDrawAndUnder25)) * 0.88);
-        confidence = clampConfidence(49, 72, 42 + m.pDrawAndUnder25 * 95);
+        odd = clampOdd(3.25, 3.85, (1 / Math.max(0.2, m.pDrawAndUnder25)) * 0.88);
+        confidence = clampConfidence(50, 72, 42 + m.pDrawAndUnder25 * 95);
+      } else if (m.pDraw >= 0.295 && gap < 0.11) {
+        tip = 'TIP: Draw';
+        odd = clampOdd(2.95, 3.55, (1 / Math.max(0.24, m.pDraw)) * 0.92);
+        confidence = clampConfidence(52, 74, 39 + m.pDraw * 85);
+      } else if (m.pDrawAndBts >= 0.16 && m.expectedGoals >= 2.85 && gap < 0.08) {
+        tip = 'TIP: Draw & Both Score';
+        odd = clampOdd(3.55, 4.2, (1 / Math.max(0.18, m.pDrawAndBts)) * 0.88);
+        confidence = clampConfidence(46, 66, 38 + m.pDraw * 58 + m.pBts * 12);
+      } else if (m.pDrawAndUnder25 >= m.pDrawAndBts && gap < 0.2) {
+        tip = 'TIP: Draw & Under 2.5';
+        odd = clampOdd(3.35, 3.95, (1 / Math.max(0.19, m.pDrawAndUnder25)) * 0.88);
+        confidence = clampConfidence(48, 70, 40 + m.pDrawAndUnder25 * 90);
       } else {
         tip = 'TIP: Draw';
-        odd = clampOdd(3.1, 3.55, (1 / Math.max(0.22, m.pDraw)) * 0.92);
-        confidence = clampConfidence(48, 71, 42 + m.pDraw * 72);
+        odd = clampOdd(3.05, 3.6, (1 / Math.max(0.22, m.pDraw)) * 0.92);
+        confidence = clampConfidence(48, 70, 40 + m.pDraw * 72);
       }
       break;
     }
 
     case 'fixed-cs-vip': {
-      const top = m.scoreMatrix[0] ?? { score: '1-1', odd: '6.40', probability: 13 };
-      tip = `TIP: Score ${top.score}`;
-      odd = top.odd;
-      altScores = m.scoreMatrix.slice(1, 3);
+      // Avoid defaulting to 1-1 on clear favorites!
+      // Pick the highest-probability winning scoreline when one side clearly leads.
+      let chosen = m.scoreMatrix[0] ?? { score: '1-1', odd: '6.40', probability: 13 };
+      if (m.pHomeWin - m.pAwayWin >= 0.12) {
+        const homeWinScores = m.scoreMatrix.filter((s) => {
+          const [h, a] = s.score.split('-').map(Number);
+          return h > a;
+        });
+        if (homeWinScores.length > 0) chosen = homeWinScores[0];
+      } else if (m.pAwayWin - m.pHomeWin >= 0.12) {
+        const awayWinScores = m.scoreMatrix.filter((s) => {
+          const [h, a] = s.score.split('-').map(Number);
+          return a > h;
+        });
+        if (awayWinScores.length > 0) chosen = awayWinScores[0];
+      }
+      tip = `TIP: Score ${chosen.score}`;
+      odd = chosen.odd;
+      altScores = m.scoreMatrix.filter((s) => s.score !== chosen.score).slice(0, 2);
       confidence = clampConfidence(
         34,
         58,
-        28 + (top.probability / 100) * 195 + Math.min(8, Math.abs(m.ppgDiff) * 4),
+        28 + (chosen.probability / 100) * 195 + Math.min(8, Math.abs(m.ppgDiff) * 4),
       );
       break;
     }
 
     case 'fixed-ht-ft-vip': {
-      // Fixed Half-Time / Full-Time VIP ranked strictly by analytical 1H*2H Poisson probability
+      // Boost realistic Half Draw / Full Win combos in tight or lower-scoring matches
+      const tightMatch = gap < 0.22 && m.expectedGoals <= 2.65;
       const htFtCandidates = [
         {
           tip: 'TIP: Half Home / Full Home',
           prob: m.pHalfHomeFullHome,
-          odd: clampOdd(3.9, 4.75, (1 / Math.max(0.18, m.pHalfHomeFullHome)) * 0.9),
+          score: tightMatch && m.pHomeWin < 0.56 ? m.pHalfHomeFullHome * 0.78 : m.pHalfHomeFullHome,
+          odd: clampOdd(3.4, 4.65, (1 / Math.max(0.18, m.pHalfHomeFullHome)) * 0.9),
         },
         {
           tip: 'TIP: Half Draw / Full Home',
           prob: m.pHalfDrawFullHome,
-          odd: clampOdd(4.35, 5.4, (1 / Math.max(0.16, m.pHalfDrawFullHome)) * 0.9),
+          score: tightMatch && m.pHomeWin >= m.pAwayWin ? m.pHalfDrawFullHome * 1.28 : m.pHalfDrawFullHome,
+          odd: clampOdd(4.15, 5.2, (1 / Math.max(0.16, m.pHalfDrawFullHome)) * 0.9),
         },
         {
           tip: 'TIP: Half Away / Full Away',
           prob: m.pHalfAwayFullAway,
-          odd: clampOdd(4.1, 5.1, (1 / Math.max(0.17, m.pHalfAwayFullAway)) * 0.9),
+          score: tightMatch && m.pAwayWin < 0.54 ? m.pHalfAwayFullAway * 0.78 : m.pHalfAwayFullAway,
+          odd: clampOdd(3.7, 4.95, (1 / Math.max(0.17, m.pHalfAwayFullAway)) * 0.9),
         },
         {
           tip: 'TIP: Half Draw / Full Away',
           prob: m.pHalfDrawFullAway,
-          odd: clampOdd(4.6, 5.8, (1 / Math.max(0.15, m.pHalfDrawFullAway)) * 0.9),
+          score: tightMatch && m.pAwayWin > m.pHomeWin ? m.pHalfDrawFullAway * 1.28 : m.pHalfDrawFullAway,
+          odd: clampOdd(4.4, 5.6, (1 / Math.max(0.15, m.pHalfDrawFullAway)) * 0.9),
         },
         {
           tip: 'TIP: Half Draw / Full Draw',
           prob: m.pHalfDrawFullDraw,
-          odd: clampOdd(4.8, 6.2, (1 / Math.max(0.14, m.pHalfDrawFullDraw)) * 0.9),
+          score: gap < 0.08 && m.expectedGoals <= 2.25 ? m.pHalfDrawFullDraw * 1.3 : m.pHalfDrawFullDraw * 0.85,
+          odd: clampOdd(4.5, 5.9, (1 / Math.max(0.14, m.pHalfDrawFullDraw)) * 0.9),
         },
-      ].sort((a, b) => b.prob - a.prob);
+      ].sort((a, b) => b.score - a.score);
 
       const best = htFtCandidates[0];
       tip = best.tip;
@@ -1848,46 +1991,92 @@ function computePredictionForCategory(
     }
 
     case 'tycoons-vip': {
-      // Tycoon's VIP (~4.80 - 8.20 per leg)
-      const topScore = m.scoreMatrix[0] ?? { score: '2-1', odd: '7.20', probability: 11 };
-      const tycoonCandidates = [
+      // Tycoon's VIP: stop flooding 87% Draw & Both Score!
+      // Favor realistic high-odds Home/Away winning combos and non-1-1 favored scores.
+      let topFavScore = m.scoreMatrix[0] ?? { score: '2-1', odd: '7.20', probability: 11 };
+      if (m.pHomeWin - m.pAwayWin >= 0.12) {
+        const hs = m.scoreMatrix.filter((s) => {
+          const [h, a] = s.score.split('-').map(Number);
+          return h > a;
+        });
+        if (hs.length > 0) topFavScore = hs[0];
+      } else if (m.pAwayWin - m.pHomeWin >= 0.12) {
+        const as = m.scoreMatrix.filter((s) => {
+          const [h, a] = s.score.split('-').map(Number);
+          return a > h;
+        });
+        if (as.length > 0) topFavScore = as[0];
+      }
+
+      const tycoonCandidates: Array<{ tip: string; prob: number; score: number; odd: string }> = [
         {
           tip: 'TIP: Half Draw / Home & Over 1.5',
           prob: m.pHalfDrawHomeOver15,
-          odd: clampOdd(4.9, 6.2, (1 / Math.max(0.14, m.pHalfDrawHomeOver15)) * 0.9),
+          score: m.pHomeWin >= m.pAwayWin ? m.pHalfDrawHomeOver15 * 1.25 : 0,
+          odd: clampOdd(4.8, 6.2, (1 / Math.max(0.14, m.pHalfDrawHomeOver15)) * 0.9),
         },
         {
           tip: 'TIP: Half Draw / Away & Over 1.5',
           prob: m.pHalfDrawAwayOver15,
-          odd: clampOdd(5.1, 6.6, (1 / Math.max(0.13, m.pHalfDrawAwayOver15)) * 0.9),
+          score: m.pAwayWin > m.pHomeWin ? m.pHalfDrawAwayOver15 * 1.25 : 0,
+          odd: clampOdd(5.0, 6.6, (1 / Math.max(0.13, m.pHalfDrawAwayOver15)) * 0.9),
         },
         {
+          tip: 'TIP: Home & Both Score',
+          prob: m.pHomeAndBts,
+          score: m.pHomeWin >= 0.44 && m.pBts >= 0.5 ? m.pHomeAndBts * 0.92 : 0,
+          odd: clampOdd(3.1, 4.4, (1 / Math.max(0.2, m.pHomeAndBts)) * 0.9),
+        },
+        {
+          tip: 'TIP: Away & Both Score',
+          prob: m.pAwayAndBts,
+          score: m.pAwayWin >= 0.42 && m.pBts >= 0.5 ? m.pAwayAndBts * 0.92 : 0,
+          odd: clampOdd(3.3, 4.8, (1 / Math.max(0.18, m.pAwayAndBts)) * 0.9),
+        },
+        {
+          tip: `TIP: Score ${topFavScore.score}`,
+          prob: topFavScore.probability / 100,
+          score: (topFavScore.probability / 100) * 1.15,
+          odd: clampOdd(5.2, 8.2, parseFloat(topFavScore.odd)),
+        },
+      ];
+
+      if (m.pDraw >= 0.285 && m.pBts >= 0.56 && gap < 0.08 && m.expectedGoals >= 2.75) {
+        tycoonCandidates.push({
           tip: 'TIP: Draw & Both Score',
           prob: m.pDrawAndBts,
-          odd: clampOdd(4.8, 5.9, (1 / Math.max(0.14, m.pDrawAndBts)) * 0.88),
-        },
-        {
-          tip: `TIP: Score ${topScore.score}`,
-          prob: topScore.probability / 100,
-          odd: clampOdd(5.4, 8.2, parseFloat(topScore.odd)),
-        },
-      ].sort((a, b) => b.prob - a.prob);
+          score: m.pDrawAndBts * 1.1,
+          odd: clampOdd(4.6, 5.9, (1 / Math.max(0.14, m.pDrawAndBts)) * 0.88),
+        });
+      }
+      if (m.expectedGoals >= 2.95 && m.pHomeAndOver25 >= 0.34) {
+        tycoonCandidates.push({
+          tip: 'TIP: Home & Over 2.5',
+          prob: m.pHomeAndOver25,
+          score: m.pHomeAndOver25 * 0.95,
+          odd: clampOdd(2.85, 3.85, (1 / Math.max(0.22, m.pHomeAndOver25)) * 0.9),
+        });
+      }
 
+      tycoonCandidates.sort((a, b) => b.score - a.score);
       const best = tycoonCandidates[0];
       tip = best.tip;
       odd = best.odd;
-      confidence = clampConfidence(36, 62, 30 + best.prob * 145);
+      confidence = clampConfidence(36, 64, 30 + best.prob * 140);
       break;
     }
 
     case 'daily-free-tips':
     default: {
-      // Surface direct Home Win, Away Win, and balanced 29%+ Draw calls prominently
-      const gap = Math.abs(m.pHomeWin - m.pAwayWin);
-      if (gap < 0.12 && m.pDraw >= 0.29) {
+      // Accuracy-first free tips:
+      // 1. Only call straight Draw in rare, truly deadlocked, low-scoring games (>= 34.5%).
+      // 2. Prioritize clear straight Home/Away winners.
+      // 3. On balanced/uncertain games, pick safer high-probability Double Chance, Under 3.5,
+      //    Multigoals 1-3, Under 2.5, BTTS No, or Over 1.5 — NEVER spam Over 2.5 or Draw!
+      if (gap < 0.06 && m.pDraw >= 0.345 && m.expectedGoals <= 2.35) {
         tip = 'TIP: Draw';
-        odd = clampOdd(2.85, 3.65, (1 / Math.max(0.27, m.pDraw)) * 0.93);
-        confidence = clampConfidence(54, 74, 34 + m.pDraw * 96);
+        odd = clampOdd(2.85, 3.55, (1 / Math.max(0.28, m.pDraw)) * 0.93);
+        confidence = clampConfidence(58, 76, 36 + m.pDraw * 92);
         break;
       }
 
@@ -1905,29 +2094,7 @@ function computePredictionForCategory(
         break;
       }
 
-      if (m.pDraw >= 0.29) {
-        tip = 'TIP: Draw';
-        odd = clampOdd(2.85, 3.65, (1 / Math.max(0.27, m.pDraw)) * 0.93);
-        confidence = clampConfidence(52, 72, 33 + m.pDraw * 92);
-        break;
-      }
-
-      const fallbackMarkets = [
-        {
-          tip: 'TIP: Over 2.5 Goals',
-          prob: m.pOver25,
-          odd: clampOdd(1.45, 1.95, (1 / Math.max(0.45, m.pOver25)) * 0.94),
-        },
-        {
-          tip: 'TIP: Both Score (Yes)',
-          prob: m.pBts,
-          odd: clampOdd(1.5, 2.05, (1 / Math.max(0.44, m.pBts)) * 0.94),
-        },
-        {
-          tip: 'TIP: Over 1.5 Goals',
-          prob: m.pOver15,
-          odd: clampOdd(1.22, 1.52, (1 / Math.max(0.65, m.pOver15)) * 0.95),
-        },
+      const safeMarkets: Array<{ tip: string; prob: number; odd: string }> = [
         {
           tip: 'TIP: Home or Draw',
           prob: m.pHomeOrDraw,
@@ -1938,12 +2105,46 @@ function computePredictionForCategory(
           prob: m.pAwayOrDraw,
           odd: clampOdd(1.28, 1.6, (1 / Math.max(0.62, m.pAwayOrDraw)) * 0.95),
         },
-      ].sort((a, b) => b.prob - a.prob);
+        {
+          tip: 'TIP: Under 3.5 Goals',
+          prob: m.expectedGoals <= 2.65 ? pUnder35 : 0,
+          odd: clampOdd(1.24, 1.58, (1 / Math.max(0.62, pUnder35)) * 0.95),
+        },
+        {
+          tip: 'TIP: Over 1.5 Goals',
+          prob: m.expectedGoals >= 2.55 ? m.pOver15 : 0,
+          odd: clampOdd(1.22, 1.52, (1 / Math.max(0.65, m.pOver15)) * 0.95),
+        },
+        {
+          tip: 'TIP: Multigoals 1-3',
+          prob: m.expectedGoals <= 2.45 ? pMg13 : 0,
+          odd: clampOdd(1.38, 1.75, (1 / Math.max(0.56, pMg13)) * 0.94),
+        },
+        {
+          tip: 'TIP: Under 2.5 Goals',
+          prob: m.expectedGoals <= 2.15 && m.pUnder25 >= 0.58 ? m.pUnder25 : 0,
+          odd: clampOdd(1.55, 2.05, (1 / Math.max(0.48, m.pUnder25)) * 0.94),
+        },
+        {
+          tip: 'TIP: BTTS No',
+          prob: pBttsNo >= 0.58 ? pBttsNo : 0,
+          odd: clampOdd(1.62, 2.15, (1 / Math.max(0.46, pBttsNo)) * 0.94),
+        },
+      ];
 
-      const best = fallbackMarkets[0];
+      if (m.expectedGoals >= 3.05 && m.pOver25 >= 0.62) {
+        safeMarkets.push({
+          tip: 'TIP: Over 2.5 Goals',
+          prob: m.pOver25,
+          odd: clampOdd(1.45, 1.92, (1 / Math.max(0.48, m.pOver25)) * 0.94),
+        });
+      }
+
+      safeMarkets.sort((a, b) => b.prob - a.prob);
+      const best = safeMarkets[0];
       tip = best.tip;
       odd = best.odd;
-      confidence = clampConfidence(68, 90, 45 + best.prob * 50);
+      confidence = clampConfidence(66, 90, 44 + best.prob * 50);
       break;
     }
   }

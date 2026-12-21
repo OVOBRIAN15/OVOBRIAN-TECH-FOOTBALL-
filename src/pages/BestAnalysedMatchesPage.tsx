@@ -154,7 +154,7 @@ export function BestAnalysedMatchesPage({
           [
             { id: 'all', label: 'All Qualified' },
             { id: '1x2', label: '1X2 (Home / Draw / Away)' },
-            { id: 'draws', label: 'Draw Alerts (29%+)' },
+            { id: 'draws', label: 'Draw Alerts (33%+)' },
             { id: 'goals', label: 'BTTS & O/U 2.5' },
           ] as const
         ).map((tab) => {
