@@ -18,6 +18,16 @@ export const APP_CONFIG = {
   supportWhatsAppUrl: 'https://wa.me/256704699385',
   contactHours: 'Mon – Sun · 08:00 – 22:00 UTC',
   officeLocation: 'Kampala · London · Remote Analytics Desk',
+  appVersion:
+    (import.meta.env.VITE_APP_VERSION as string | undefined)?.trim() || '1.0.0',
+  githubRepo: 'OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-',
+  apkAssetName: 'CORRECT.SCORE.apk',
+  apkLatestDownloadUrl:
+    'https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.apk',
+  latestReleaseApiUrl:
+    'https://api.github.com/repos/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest',
+  latestReleasePageUrl:
+    'https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest',
 } as const;
 
 export const SUPPORTED_LEAGUES: LeagueOption[] = [

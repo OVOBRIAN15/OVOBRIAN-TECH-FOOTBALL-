@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BellRing, Cloud, Lock, Wrench, X } from 'lucide-react';
+import { AppUpdateBanner } from './components/AppUpdateBanner';
 import { BetSlipDrawer } from './components/BetSlipDrawer';
 import { DrawerMenu } from './components/DrawerMenu';
 import { FirstSignInWelcomeModal } from './components/FirstSignInWelcomeModal';
@@ -507,6 +508,7 @@ export default function App() {
           }}
         />
       ) : null}
+      {!isBlockedByMaintenance ? <AppUpdateBanner /> : null}
       <OfflineIndicator />
     </div>
   );

@@ -13,6 +13,7 @@ import {
   Palette,
   Phone,
   Radio,
+  RefreshCw,
   Send,
   Shield,
   ShieldCheck,
@@ -27,11 +28,13 @@ import { useLanguage } from '../context/LanguageContext';
 import { APP_THEME_OPTIONS, useTheme } from '../context/ThemeContext';
 import { HOME_SECTIONS } from '../data/homeSections';
 import type { HomeCardItem, PageRoute } from '../types/football';
+import {
+  fetchLatestGitHubRelease,
+  isNewerVersion,
+  type ReleaseInfo,
+} from '../utils/appUpdateChecker';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { PWAInstallButton } from './PWAInstallButton';
-
-const ANDROID_APK_URL =
-  'https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/download/CorrectScore/CORRECT.SCORE.apk';
 
 interface DrawerMenuProps {
   isOpen: boolean;
@@ -50,6 +53,12 @@ export function DrawerMenu({
   const { theme, themeMeta, setTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [updateCheckStatus, setUpdateCheckStatus] = useState<
+    'idle' | 'checking' | 'latest' | 'available' | 'error'
+  >('idle');
+  const [availableUpdate, setAvailableUpdate] = useState<ReleaseInfo | null>(
+    null,
+  );
   const {
     settings,
     siteContent,
@@ -86,6 +95,26 @@ export function DrawerMenu({
   const handleSelect = (route: PageRoute) => {
     onNavigate(route);
     onClose();
+  };
+
+  const handleCheckForUpdates = async () => {
+    setUpdateCheckStatus('checking');
+    try {
+      const info = await fetchLatestGitHubRelease({ bypassCache: true });
+      if (!info) {
+        setUpdateCheckStatus('error');
+        return;
+      }
+      if (isNewerVersion(info.version, APP_CONFIG.appVersion)) {
+        setAvailableUpdate(info);
+        setUpdateCheckStatus('available');
+      } else {
+        setAvailableUpdate(null);
+        setUpdateCheckStatus('latest');
+      }
+    } catch {
+      setUpdateCheckStatus('error');
+    }
   };
 
   const utilityItems: Array<{
@@ -407,7 +436,7 @@ export function DrawerMenu({
         <div className="p-4 border-t border-[#292929] space-y-2.5">
           <PWAInstallButton fullWidth />
           <a
-            href={ANDROID_APK_URL}
+            href={APP_CONFIG.apkLatestDownloadUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full min-h-[44px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 bg-[#141414] border border-[#DDAA18]/60 hover:border-[#DDAA18] hover:bg-[#1e1e1e] text-[#DDAA18] font-extrabold text-xs uppercase tracking-wider transition-colors"
@@ -417,9 +446,46 @@ export function DrawerMenu({
               <span className="truncate">Download Android APK</span>
             </span>
             <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#DDAA18]/15 border border-[#DDAA18]/40 text-[#DDAA18] shrink-0 tabular-nums">
-              11.9 MB
+              v{APP_CONFIG.appVersion}
             </span>
           </a>
+          {updateCheckStatus === 'available' && availableUpdate ? (
+            <a
+              href={availableUpdate.downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 bg-[#DDAA18] text-[#080808] font-extrabold text-[11px] uppercase tracking-wider hover:brightness-110 transition"
+            >
+              <span className="truncate">
+                Update Ready · v{availableUpdate.version}
+              </span>
+              <span className="shrink-0">
+                {availableUpdate.sizeLabel || 'Download'}
+              </span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled={updateCheckStatus === 'checking'}
+              onClick={() => void handleCheckForUpdates()}
+              className="w-full min-h-[36px] px-3 py-1.5 rounded-xl flex items-center justify-center gap-1.5 bg-[#141414] border border-white/15 hover:border-[#DDAA18]/50 text-white/75 hover:text-[#DDAA18] font-bold text-[11px] uppercase tracking-wider transition cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  updateCheckStatus === 'checking' ? 'animate-spin' : ''
+                }`}
+              />
+              <span>
+                {updateCheckStatus === 'checking'
+                  ? 'Checking GitHub...'
+                  : updateCheckStatus === 'latest'
+                    ? `Up to date (v${APP_CONFIG.appVersion})`
+                    : updateCheckStatus === 'error'
+                      ? 'Could not check — Retry'
+                      : 'Check for Updates'}
+              </span>
+            </button>
+          )}
           <div className="bg-[#141414] border border-[#DDAA18]/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[10px] font-extrabold text-[#DDAA18] uppercase tracking-wider">
