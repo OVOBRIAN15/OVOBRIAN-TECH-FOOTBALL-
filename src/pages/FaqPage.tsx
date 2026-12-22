@@ -52,7 +52,7 @@ export function FaqPage() {
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="FREQUENTLY ASKED QUESTIONS" />
+      <SectionHeading title="FAQ" />
 
       <div className="space-y-3">
         {items.map((item, idx) => {

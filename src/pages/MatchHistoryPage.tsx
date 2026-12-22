@@ -82,7 +82,7 @@ export function MatchHistoryPage({ refreshToken }: MatchHistoryPageProps) {
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="PREVIOUS MEETINGS & MATCH HISTORY" />
+      <SectionHeading title="H2H HISTORY" />
 
       <LeagueSelector value={league} onChange={setLeague} />
 

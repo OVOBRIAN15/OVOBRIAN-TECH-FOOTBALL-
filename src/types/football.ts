@@ -22,7 +22,9 @@ export type PageRoute =
   | 'referral-leaderboard'
   | 'vip-checkout'
   | 'ticket-builder'
-  | 'match-center';
+  | 'match-center'
+  | 'rollover-challenge'
+  | 'app-support';
 
 export type HomeIconKey =
   | 'soccer'

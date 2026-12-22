@@ -15,6 +15,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { CountryFlag } from '../components/CountryFlag';
 import { GlobalAnnouncementsBanner } from '../components/GlobalAnnouncementsBanner';
 import { TeamLogo } from '../components/TeamLogo';
@@ -405,78 +406,79 @@ export function FixedCsVipPage({
             ) : null}
 
         {!loading && !error && activeSummary.totalSettled > 0 ? (
-          <section className="bg-[#080808] border border-[#DDAA18]/65 rounded-2xl p-3.5 sm:p-4 text-white space-y-3 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Target className="w-4 h-4 text-[#DDAA18] shrink-0" />
-                <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#DDAA18]">
-                  Exact Score Results Analytics
-                </h2>
-              </div>
-              {tab !== 'results' ? (
-                <button
-                  type="button"
-                  onClick={() => setTab('results')}
-                  className="min-h-[32px] px-3 py-1 rounded-lg bg-[#DDAA18] text-[#080808] font-extrabold text-[11px] uppercase tracking-wide hover:brightness-110 transition cursor-pointer whitespace-nowrap"
-                >
-                  Open CS Results
-                </button>
-              ) : (
-                <span className="text-[11px] text-white/75 font-semibold tabular-nums">
-                  {activeSummary.totalSettled} Settled Matches
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5">
-                <p className="text-[10px] font-bold uppercase text-white/60">Exact & Alt Hits</p>
-                <p className="text-base sm:text-lg font-extrabold text-[#43A842] tabular-nums mt-0.5">
-                  {activeSummary.exactHits + activeSummary.backupHits}{' '}
-                  <span className="text-xs text-white/70">({activeSummary.hitRatePct}%)</span>
-                </p>
-                <p className="text-[10px] text-white/55 tabular-nums">
-                  {activeSummary.exactHits} Exact · {activeSummary.backupHits} Backup
-                </p>
-              </div>
-
-              <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5">
-                <p className="text-[10px] font-bold uppercase text-white/60">1X2 Accuracy</p>
-                <p className="text-base sm:text-lg font-extrabold text-[#DDAA18] tabular-nums mt-0.5">
-                  {activeSummary.outcomeRatePct}%
-                </p>
-                <p className="text-[10px] text-white/55 tabular-nums">
-                  {activeSummary.outcomeHits}/{activeSummary.totalSettled} Winners/Draws
-                </p>
-              </div>
-
-              <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5">
-                <p className="text-[10px] font-bold uppercase text-white/60">xG vs Actual</p>
-                <p className="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5">
-                  {activeSummary.avgExpectedGoals} / {activeSummary.avgActualGoals}
-                </p>
-                <p className="text-[10px] text-white/55 tabular-nums">
-                  {activeSummary.closeCalls} 1-Goal Near Misses
-                </p>
-              </div>
-
-              <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5">
-                <p className="text-[10px] font-bold uppercase text-white/60">Top FT Scorelines</p>
-                {activeSummary.topScorelines.length > 0 ? (
-                  <p className="text-xs sm:text-sm font-extrabold text-white tabular-nums mt-1 leading-snug">
-                    {activeSummary.topScorelines
-                      .slice(0, 3)
-                      .map((s) => `${s.score} (${s.count}x)`)
-                      .join(' · ')}
+          <div className="space-y-2.5">
+            <CollapsibleSection
+              title="CS Analytics"
+              icon={<Target className="w-4 h-4 text-[#DDAA18]" />}
+              badge={`${activeSummary.hitRatePct}% Hit`}
+              tone="dark"
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5">
+                  <p className="text-[10px] font-bold uppercase text-white/60">Exact & Alt Hits</p>
+                  <p className="text-base sm:text-lg font-extrabold text-[#43A842] tabular-nums mt-0.5">
+                    {activeSummary.exactHits + activeSummary.backupHits}{' '}
+                    <span className="text-xs text-white/70">({activeSummary.hitRatePct}%)</span>
                   </p>
-                ) : (
-                  <p className="text-xs text-white/55 mt-1">—</p>
-                )}
+                  <p className="text-[10px] text-white/55 tabular-nums">
+                    {activeSummary.exactHits} Exact · {activeSummary.backupHits} Backup
+                  </p>
+                </div>
+
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5">
+                  <p className="text-[10px] font-bold uppercase text-white/60">1X2 Accuracy</p>
+                  <p className="text-base sm:text-lg font-extrabold text-[#DDAA18] tabular-nums mt-0.5">
+                    {activeSummary.outcomeRatePct}%
+                  </p>
+                  <p className="text-[10px] text-white/55 tabular-nums">
+                    {activeSummary.outcomeHits}/{activeSummary.totalSettled} Winners/Draws
+                  </p>
+                </div>
+
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5">
+                  <p className="text-[10px] font-bold uppercase text-white/60">xG vs Actual</p>
+                  <p className="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5">
+                    {activeSummary.avgExpectedGoals} / {activeSummary.avgActualGoals}
+                  </p>
+                  <p className="text-[10px] text-white/55 tabular-nums">
+                    {activeSummary.closeCalls} 1-Goal Near Misses
+                  </p>
+                </div>
+
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5">
+                  <p className="text-[10px] font-bold uppercase text-white/60">Top FT Scorelines</p>
+                  {activeSummary.topScorelines.length > 0 ? (
+                    <p className="text-xs sm:text-sm font-extrabold text-white tabular-nums mt-1 leading-snug">
+                      {activeSummary.topScorelines
+                        .slice(0, 3)
+                        .map((s) => `${s.score} (${s.count}x)`)
+                        .join(' · ')}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-white/55 mt-1">—</p>
+                  )}
+                </div>
               </div>
-            </div>
+
+              {tab !== 'results' ? (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setTab('results')}
+                    className="min-h-[34px] px-3.5 py-1 rounded-lg bg-[#DDAA18] text-[#080808] font-extrabold text-[11px] uppercase tracking-wide hover:brightness-110 transition cursor-pointer whitespace-nowrap"
+                  >
+                    Open CS Results
+                  </button>
+                </div>
+              ) : (
+                <p className="text-[11px] text-white/65 font-semibold tabular-nums text-right">
+                  {activeSummary.totalSettled} Settled Matches
+                </p>
+              )}
+            </CollapsibleSection>
 
             {tab === 'results' ? (
-              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                   {(
                     [
@@ -519,7 +521,7 @@ export function FixedCsVipPage({
                 ) : null}
               </div>
             ) : null}
-          </section>
+          </div>
         ) : null}
 
         {loading ? (

@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SectionHeading } from '../components/SectionHeading';
 import { APP_CONFIG } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
@@ -57,13 +58,13 @@ export function PrivacyPage({ onNavigate }: PrivacyPageProps) {
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="PRIVACY & DATA CONTROL" />
+      <SectionHeading title="PRIVACY" />
 
-      <div className="bg-[#292929] border-[1.5px] border-[#DDAA18] rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex items-center gap-2 text-[#DDAA18] font-extrabold text-xs uppercase tracking-wider">
-          <ShieldCheck className="w-4 h-4" />
-          <span>How Your Data Is Handled</span>
-        </div>
+      <CollapsibleSection
+        title="Data Policy"
+        icon={<ShieldCheck className="w-4 h-4 text-[#DDAA18]" />}
+        tone="charcoal"
+      >
 
         <div className="space-y-2.5 text-xs sm:text-sm text-white/85 leading-relaxed">
           <div className="bg-[#080808] border border-[#DDAA18]/40 rounded-xl p-3.5 space-y-1">
@@ -103,7 +104,7 @@ export function PrivacyPage({ onNavigate }: PrivacyPageProps) {
             </p>
           </div>
         </div>
-      </div>
+      </CollapsibleSection>
 
       <div className="bg-[#292929] border-[1.5px] border-red-500/70 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex items-start gap-3">

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Calendar, Check, Copy, Download, Flame, TrendingUp, Trophy, X } from 'lucide-react';
+import { BarChart3, Calculator, Calendar, Check, Copy, Download, Flame, Share2, TrendingUp, Trophy, X } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { LeagueSelector } from '../components/LeagueSelector';
 import { SectionHeading } from '../components/SectionHeading';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
 import { TeamLogo } from '../components/TeamLogo';
 import { fetchFixtures } from '../services/footballApi';
 import {
+  downloadTierWinningPosterPng,
   downloadWinningPickCardPng,
+  formatTierWinningSummaryText,
   formatWinningPickWhatsAppText,
 } from '../utils/slipCardExport';
 import type { FootballMatch } from '../types/football';
@@ -16,15 +19,24 @@ interface WinningHistoryPageProps {
   onOpenStats: (match: FootballMatch) => void;
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  'daily-free-tips': 'Daily Free Tips',
-  'sure-odds-vip': '10+ Sure Odds VIP',
-  'highstakers-vip': 'Highstakers VIP',
-  'fixed-draws-vip': 'Fixed Draws VIP',
-  'fixed-cs-vip': 'Fixed CS VIP',
-  'fixed-ht-ft-vip': 'Fixed Ht/Ft VIP',
-  'tycoons-vip': "Tycoon's VIP",
-};
+const HISTORY_TIERS: Array<{ id: string; shortLabel: string; label: string }> = [
+  { id: 'daily-free-tips', shortLabel: 'Daily Free', label: 'Daily Free Tips' },
+  { id: 'sure-odds-vip', shortLabel: '10+ Sure Odds', label: '10+ Sure Odds VIP' },
+  { id: 'highstakers-vip', shortLabel: 'Highstakers', label: 'Highstakers VIP' },
+  { id: 'fixed-draws-vip', shortLabel: 'Fixed Draws', label: 'Fixed Draws VIP' },
+  { id: 'fixed-cs-vip', shortLabel: 'Fixed CS', label: 'Fixed CS VIP' },
+  { id: 'fixed-ht-ft-vip', shortLabel: 'Fixed Ht/Ft', label: 'Fixed Ht/Ft VIP' },
+  { id: 'tycoons-vip', shortLabel: "Tycoon's VIP", label: "Tycoon's VIP" },
+];
+
+const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
+  HISTORY_TIERS.map((tier) => [tier.id, tier.label]),
+);
+
+function normalizeHistoryCategory(category: string | undefined): string {
+  if (category && CATEGORY_LABELS[category]) return category;
+  return 'daily-free-tips';
+}
 
 function formatCompletedDate(iso: string): string {
   const dt = new Date(iso);
@@ -41,12 +53,14 @@ export function WinningHistoryPage({
   onOpenStats,
 }: WinningHistoryPageProps) {
   const [league, setLeague] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [activeCategory, setActiveCategory] = useState<string>('daily-free-tips');
   const [outcomeFilter, setOutcomeFilter] = useState<'all' | 'won' | 'lost'>('all');
+  const [simStakeUgx, setSimStakeUgx] = useState<number>(10000);
   const [matches, setMatches] = useState<FootballMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedMatchId, setCopiedMatchId] = useState<string | null>(null);
+  const [posterCopied, setPosterCopied] = useState(false);
 
   const loadResults = useCallback(
     (signal?: AbortSignal) => {
@@ -72,21 +86,40 @@ export function WinningHistoryPage({
     return () => controller.abort();
   }, [loadResults, refreshToken]);
 
+  const countsByCategory = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const tier of HISTORY_TIERS) {
+      counts[tier.id] = 0;
+    }
+    for (const m of matches) {
+      const cat = normalizeHistoryCategory(m.category);
+      counts[cat] = (counts[cat] ?? 0) + 1;
+    }
+    return counts;
+  }, [matches]);
+
+  const activeTierMeta = useMemo(
+    () =>
+      HISTORY_TIERS.find((tier) => tier.id === activeCategory) ?? HISTORY_TIERS[0],
+    [activeCategory],
+  );
+
+  const tierMatches = useMemo(
+    () =>
+      matches.filter((m) => normalizeHistoryCategory(m.category) === activeCategory),
+    [matches, activeCategory],
+  );
+
   const filteredMatches = useMemo(() => {
-    return matches.filter((m) => {
-      if (categoryFilter !== 'all' && m.category !== categoryFilter) return false;
+    return tierMatches.filter((m) => {
       if (outcomeFilter !== 'all' && m.prediction?.outcome !== outcomeFilter) return false;
       return true;
     });
-  }, [matches, categoryFilter, outcomeFilter]);
+  }, [tierMatches, outcomeFilter]);
 
   const historySummary = useMemo(() => {
-    const scope =
-      categoryFilter === 'all'
-        ? matches
-        : matches.filter((m) => m.category === categoryFilter);
-    const total = scope.length;
-    const wins = scope.filter((m) => m.prediction?.outcome === 'won');
+    const total = tierMatches.length;
+    const wins = tierMatches.filter((m) => m.prediction?.outcome === 'won');
     const winRate = total > 0 ? Math.round((wins.length / total) * 100) : 0;
     const avgWinOdd =
       wins.length > 0
@@ -102,14 +135,12 @@ export function WinningHistoryPage({
       winRate,
       avgWinOdd,
     };
-  }, [matches, categoryFilter]);
+  }, [tierMatches]);
 
   const weeklyStreaks = useMemo(() => {
-    const scope = (
-      categoryFilter === 'all'
-        ? matches
-        : matches.filter((m) => m.category === categoryFilter)
-    ).filter((m) => m.prediction?.outcome === 'won' || m.prediction?.outcome === 'lost');
+    const scope = tierMatches.filter(
+      (m) => m.prediction?.outcome === 'won' || m.prediction?.outcome === 'lost',
+    );
 
     // Chronological longest consecutive WON streak across settled picks
     const chronological = [...scope].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
@@ -230,59 +261,214 @@ export function WinningHistoryPage({
       bestDay,
       hottestLeague,
     };
-  }, [matches, categoryFilter]);
+  }, [tierMatches]);
+
+  const profitCalc7d = useMemo(() => {
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const recentSettled = tierMatches.filter((m) => {
+      const outcome = m.prediction?.outcome;
+      if (outcome !== 'won' && outcome !== 'lost') return false;
+      const ts = Date.parse(m.date);
+      return Number.isFinite(ts) && ts >= cutoff;
+    });
+    const cleanStake = Math.max(500, simStakeUgx || 10000);
+    const totalStaked = recentSettled.length * cleanStake;
+    const totalReturned = recentSettled.reduce((sum, m) => {
+      if (m.prediction?.outcome !== 'won') return sum;
+      const odd = parseFloat(m.prediction?.odd || '1.50') || 1.5;
+      return sum + cleanStake * odd;
+    }, 0);
+    const netProfit = Math.round(totalReturned - totalStaked);
+    const roiPct =
+      totalStaked > 0 ? Math.round((netProfit / totalStaked) * 100) : 0;
+    return {
+      count: recentSettled.length,
+      totalStaked: Math.round(totalStaked),
+      totalReturned: Math.round(totalReturned),
+      netProfit,
+      roiPct,
+    };
+  }, [tierMatches, simStakeUgx]);
 
   return (
     <div className="space-y-4">
-      <SectionHeading title="MATCH HISTORY & OUTCOMES" />
+      <SectionHeading title="MATCH HISTORY" />
+
+      <nav
+        aria-label="History sections"
+        className="bg-[#141414] border-[1.5px] border-[#DDAA18]/65 rounded-2xl p-2"
+      >
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
+          {HISTORY_TIERS.map((tier) => {
+            const isActive = activeCategory === tier.id;
+            const count = countsByCategory[tier.id] ?? 0;
+            return (
+              <button
+                key={tier.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => {
+                  setActiveCategory(tier.id);
+                  setOutcomeFilter('all');
+                }}
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-[11px] font-extrabold uppercase tracking-wide whitespace-nowrap inline-flex items-center gap-2 transition cursor-pointer shrink-0 border ${
+                  isActive
+                    ? 'bg-[#DDAA18] text-[#080808] border-[#DDAA18]'
+                    : 'bg-[#292929] text-white/85 border-white/10 hover:border-[#DDAA18]/60 hover:text-[#DDAA18]'
+                }`}
+              >
+                <span>{tier.shortLabel}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                    isActive
+                      ? 'bg-[#080808]/20 text-[#080808]'
+                      : 'bg-[#080808] text-[#DDAA18]'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1a1a1a] border border-white/10 rounded-xl px-3.5 py-2.5">
+        <div className="min-w-0">
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#DDAA18]">
+            Viewing Separate History
+          </p>
+          <p className="text-sm font-extrabold text-white truncate">
+            {activeTierMeta.label}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {tierMatches.length > 0 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const text = formatTierWinningSummaryText({
+                    tierLabel: activeTierMeta.label,
+                    matches: tierMatches,
+                    wonCount: historySummary.wonCount,
+                    lostCount: historySummary.lostCount,
+                    winRate: historySummary.winRate,
+                    avgWinOdd: historySummary.avgWinOdd,
+                  });
+                  void navigator.clipboard.writeText(text).catch(() => {});
+                  setPosterCopied(true);
+                  window.setTimeout(() => setPosterCopied(false), 1800);
+                }}
+                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#080808] border border-[#42B874]/70 text-[#42B874] font-extrabold text-[10px] uppercase inline-flex items-center gap-1 cursor-pointer"
+              >
+                {posterCopied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Copy Recap</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadTierWinningPosterPng({
+                    tierLabel: activeTierMeta.label,
+                    matches: tierMatches,
+                    wonCount: historySummary.wonCount,
+                    lostCount: historySummary.lostCount,
+                    winRate: historySummary.winRate,
+                    avgWinOdd: historySummary.avgWinOdd,
+                  })
+                }
+                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#DDAA18] text-[#080808] font-extrabold text-[10px] uppercase inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Poster PNG</span>
+              </button>
+            </>
+          ) : null}
+
+          <div className="flex items-center gap-1 bg-[#292929] p-1 rounded-xl shrink-0">
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'won', label: 'WOON' },
+              { id: 'lost', label: 'Missed' },
+            ] as const
+          ).map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              onClick={() => setOutcomeFilter(o.id)}
+              className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                outcomeFilter === o.id
+                  ? 'bg-[#DDAA18] text-[#080808]'
+                  : 'text-white/75 hover:text-white'
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        </div>
+      </div>
 
       <LeagueSelector value={league} onChange={setLeague} includeAll />
 
-      {!loading && !error && matches.length > 0 ? (
-        <div className="space-y-3">
-          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="bg-[#292929] border border-[#DDAA18]/50 rounded-xl p-3">
-              <p className="text-[10px] font-bold uppercase text-white/60">Settled Picks</p>
-              <p className="text-lg font-extrabold text-white tabular-nums">
-                {historySummary.total}
-              </p>
-            </div>
-            <div className="bg-[#292929] border border-[#DDAA18]/50 rounded-xl p-3">
-              <p className="text-[10px] font-bold uppercase text-white/60">WOON / Missed</p>
-              <p className="text-lg font-extrabold text-[#43A842] tabular-nums">
-                {historySummary.wonCount}{' '}
-                <span className="text-white/50 text-sm">/ {historySummary.lostCount}</span>
-              </p>
-            </div>
-            <div className="bg-[#292929] border border-[#DDAA18]/50 rounded-xl p-3">
-              <p className="text-[10px] font-bold uppercase text-white/60">Win Rate</p>
-              <p className="text-lg font-extrabold text-[#DDAA18] tabular-nums">
-                {historySummary.winRate}%
-              </p>
-            </div>
-            <div className="bg-[#292929] border border-[#DDAA18]/50 rounded-xl p-3">
-              <p className="text-[10px] font-bold uppercase text-white/60">Avg Winning Odd</p>
-              <p className="text-lg font-extrabold text-white tabular-nums">
-                {historySummary.avgWinOdd}
-              </p>
-            </div>
-          </section>
-
-          <section className="bg-[#292929] border-[1.5px] border-[#DDAA18]/65 rounded-2xl p-3.5 sm:p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Flame className="w-4 h-4 text-[#DDAA18]" />
-                <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white">
-                  7-Day Results &amp; Daily Top Win Streaks
-                </h3>
+      {!loading && !error && tierMatches.length > 0 ? (
+        <div className="space-y-2.5">
+          <CollapsibleSection
+            title="Summary"
+            icon={<BarChart3 className="w-4 h-4 text-[#DDAA18]" />}
+            badge={`${historySummary.winRate}% Win`}
+            tone="charcoal"
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="bg-[#141414] border border-white/10 rounded-xl p-3">
+                <p className="text-[10px] font-bold uppercase text-white/60">Settled Picks</p>
+                <p className="text-lg font-extrabold text-white tabular-nums">
+                  {historySummary.total}
+                </p>
               </div>
-              <span className="text-[11px] font-bold text-[#DDAA18] tabular-nums">
-                {weeklyStreaks.total7d > 0
-                  ? `${weeklyStreaks.won7d}W - ${weeklyStreaks.lost7d}L (${weeklyStreaks.winRate7d}%)`
-                  : 'Waiting for settled matches'}
-              </span>
+              <div className="bg-[#141414] border border-white/10 rounded-xl p-3">
+                <p className="text-[10px] font-bold uppercase text-white/60">WOON / Missed</p>
+                <p className="text-lg font-extrabold text-[#43A842] tabular-nums">
+                  {historySummary.wonCount}{' '}
+                  <span className="text-white/50 text-sm">/ {historySummary.lostCount}</span>
+                </p>
+              </div>
+              <div className="bg-[#141414] border border-white/10 rounded-xl p-3">
+                <p className="text-[10px] font-bold uppercase text-white/60">Win Rate</p>
+                <p className="text-lg font-extrabold text-[#DDAA18] tabular-nums">
+                  {historySummary.winRate}%
+                </p>
+              </div>
+              <div className="bg-[#141414] border border-white/10 rounded-xl p-3">
+                <p className="text-[10px] font-bold uppercase text-white/60">Avg Winning Odd</p>
+                <p className="text-lg font-extrabold text-white tabular-nums">
+                  {historySummary.avgWinOdd}
+                </p>
+              </div>
             </div>
+          </CollapsibleSection>
 
+          <CollapsibleSection
+            title="7-Day Streaks"
+            icon={<Flame className="w-4 h-4 text-[#DDAA18]" />}
+            badge={
+              weeklyStreaks.total7d > 0
+                ? `${weeklyStreaks.won7d}W-${weeklyStreaks.lost7d}L`
+                : undefined
+            }
+            tone="charcoal"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div className="bg-[#141414] border border-white/10 rounded-xl p-3">
                 <p className="text-[10px] font-bold uppercase text-white/55 flex items-center gap-1">
@@ -374,87 +560,119 @@ export function WinningHistoryPage({
                 );
               })}
             </div>
-          </section>
+          </CollapsibleSection>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('all')}
-                className={`min-h-[34px] px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
-                  categoryFilter === 'all'
-                    ? 'bg-[#DDAA18] text-[#080808]'
-                    : 'bg-[#292929] text-white/80 hover:bg-[#333333]'
-                }`}
-              >
-                All Tiers
-              </button>
-              {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+          <CollapsibleSection
+            title="Profit Calc"
+            icon={<Calculator className="w-4 h-4 text-[#DDAA18]" />}
+            badge={
+              profitCalc7d.count > 0
+                ? `${profitCalc7d.roiPct >= 0 ? '+' : ''}${profitCalc7d.roiPct}% ROI`
+                : activeTierMeta.shortLabel
+            }
+            tone="surface"
+          >
+            <div className="flex items-center gap-1 flex-wrap">
+              {[2000, 5000, 10000, 25000, 50000].map((preset) => (
                 <button
-                  key={key}
+                  key={preset}
                   type="button"
-                  onClick={() => setCategoryFilter(key)}
-                  className={`min-h-[34px] px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
-                    categoryFilter === key
+                  onClick={() => setSimStakeUgx(preset)}
+                  className={`min-h-[28px] px-2 rounded-lg text-[10px] font-extrabold tabular-nums cursor-pointer transition ${
+                    simStakeUgx === preset
                       ? 'bg-[#DDAA18] text-[#080808]'
-                      : 'bg-[#292929] text-white/80 hover:bg-[#333333]'
+                      : 'bg-[#292929] text-white/75 hover:text-white'
                   }`}
                 >
-                  {label}
+                  {preset / 1000}K
                 </button>
               ))}
+              <input
+                type="number"
+                min={500}
+                step={1000}
+                value={simStakeUgx || ''}
+                onChange={(e) => setSimStakeUgx(parseFloat(e.target.value) || 0)}
+                aria-label="Simulated stake per pick in UGX"
+                className="w-20 min-h-[28px] px-2 rounded-lg bg-[#080808] border border-[#DDAA18]/45 text-white text-[11px] font-extrabold text-right tabular-nums"
+              />
             </div>
 
-            <div className="flex items-center gap-1 bg-[#292929] p-1 rounded-xl">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'won', label: 'WOON' },
-                  { id: 'lost', label: 'Missed' },
-                ] as const
-              ).map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => setOutcomeFilter(o.id)}
-                  className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-                    outcomeFilter === o.id
-                      ? 'bg-[#DDAA18] text-[#080808]'
-                      : 'text-white/75 hover:text-white'
-                  }`}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
+            {profitCalc7d.count === 0 ? (
+              <p className="text-xs text-white/60">
+                Once {activeTierMeta.label} matches settle in the last 7 days, this calculator shows your exact profit/loss at {Math.round(simStakeUgx || 10000).toLocaleString()} UGX per pick.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
+                <div className="bg-[#111111] border border-white/10 rounded-xl p-2.5">
+                  <p className="text-[10px] font-bold uppercase text-white/55">
+                    Staked ({profitCalc7d.count} picks)
+                  </p>
+                  <p className="text-sm font-extrabold text-white mt-0.5">
+                    {profitCalc7d.totalStaked.toLocaleString()} UGX
+                  </p>
+                </div>
+                <div className="bg-[#111111] border border-white/10 rounded-xl p-2.5">
+                  <p className="text-[10px] font-bold uppercase text-white/55">Total Return</p>
+                  <p className="text-sm font-extrabold text-[#DDAA18] mt-0.5">
+                    {profitCalc7d.totalReturned.toLocaleString()} UGX
+                  </p>
+                </div>
+                <div className="bg-[#111111] border border-white/10 rounded-xl p-2.5">
+                  <p className="text-[10px] font-bold uppercase text-white/55">Net Profit / Loss</p>
+                  <p
+                    className={`text-sm font-extrabold mt-0.5 ${
+                      profitCalc7d.netProfit >= 0 ? 'text-[#43A842]' : 'text-red-400'
+                    }`}
+                  >
+                    {profitCalc7d.netProfit >= 0 ? '+' : ''}
+                    {profitCalc7d.netProfit.toLocaleString()} UGX
+                  </p>
+                </div>
+                <div className="bg-[#111111] border border-white/10 rounded-xl p-2.5">
+                  <p className="text-[10px] font-bold uppercase text-white/55">7-Day ROI</p>
+                  <p
+                    className={`text-sm font-extrabold mt-0.5 ${
+                      profitCalc7d.roiPct >= 0 ? 'text-[#43A842]' : 'text-red-400'
+                    }`}
+                  >
+                    {profitCalc7d.roiPct >= 0 ? '+' : ''}
+                    {profitCalc7d.roiPct}%
+                  </p>
+                </div>
+              </div>
+            )}
+          </CollapsibleSection>
         </div>
       ) : null}
 
       {loading ? (
-        <LoadingState label="Loading ended matches & prediction outcomes..." />
+        <LoadingState label={`Loading ${activeTierMeta.label} history...`} />
       ) : error ? (
         <ErrorState message={error} onRetry={() => loadResults()} />
       ) : filteredMatches.length === 0 ? (
         <EmptyState
-          title={matches.length === 0 ? 'No Match History Yet' : 'No Matching History Results'}
+          title={
+            tierMatches.length === 0
+              ? `No ${activeTierMeta.label} History Yet`
+              : `No Matching ${activeTierMeta.label} Results`
+          }
           message={
-            matches.length === 0
+            tierMatches.length === 0
               ? league === 'all'
-                ? 'History only records real upcoming predictions from Daily Free Tips and VIP tiers once those matches finish. Nothing is backdated or simulated.'
-                : 'No predicted matches have finished yet for this competition. History starts recording automatically once active predictions end.'
-              : 'Adjust the tier or outcome filter above to view all settled predictions.'
+                ? `Only settled predictions specifically from ${activeTierMeta.label} appear in this tab. Nothing is mixed with other tiers or simulated.`
+                : `No settled ${activeTierMeta.label} matches have finished yet for this competition.`
+              : `Switch the outcome filter above back to All to see every settled pick in ${activeTierMeta.label}.`
           }
           actionLabel={
-            matches.length > 0
-              ? 'Reset Filters'
+            tierMatches.length > 0 && outcomeFilter !== 'all'
+              ? 'Show All Outcomes'
               : league !== 'all'
                 ? 'Show All Leagues'
                 : 'Refresh'
           }
           onAction={() => {
-            if (matches.length > 0) {
-              setCategoryFilter('all');
+            if (tierMatches.length > 0 && outcomeFilter !== 'all') {
               setOutcomeFilter('all');
             } else if (league !== 'all') {
               setLeague('all');

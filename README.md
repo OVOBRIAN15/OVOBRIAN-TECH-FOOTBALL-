@@ -2,10 +2,10 @@
 
 A modern, mobile-first football information and match-analysis platform built around a premium black-and-gold experience.
 
-[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-Latest_Release-DDAA18?style=for-the-badge&logo=android&logoColor=080808)](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.apk)
+[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-Latest_Release-DDAA18?style=for-the-badge&logo=android&logoColor=080808)](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.V1.0.0.apk)
 
 - **Project status:** Live & actively updated
-- **Android APK (Latest · 11.9 MB):** [Download `CORRECT.SCORE.apk`](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.apk) · [View Latest Release Page](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest)
+- **Android APK (Latest · 11.9 MB):** [Download `CORRECT.SCORE.V1.0.0.apk`](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.V1.0.0.apk) · [View Latest Release Page](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest)
 
 ## About
 OVOBRIAN TECH brings football fixtures, match information, team statistics, historical results, and an in-app assistant together in one application.
@@ -36,12 +36,12 @@ Add your deployed website URL here when it is ready:
 Web app: Coming soon
 ## Download the Android app
 
-- **Direct APK download (always latest):** [`CORRECT.SCORE.apk` (11.9 MB)](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.apk)
+- **Direct APK download (always latest):** [`CORRECT.SCORE.V1.0.0.apk` (11.9 MB)](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.V1.0.0.apk)
 - **GitHub Latest Release page:** [View Latest Release](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest)
 
 How to install:
-1. Tap the **Download `CORRECT.SCORE.apk`** link above (or open the [Latest Release page](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest)).
-2. Wait for `CORRECT.SCORE.apk` to finish downloading.
+1. Tap the **Download `CORRECT.SCORE.V1.0.0.apk`** link above (or open the [Latest Release page](https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest)).
+2. Wait for `CORRECT.SCORE.V1.0.0.apk` to finish downloading.
 3. Open the downloaded file on your Android phone and follow the installation prompts (allow "Install unknown apps" if asked).
 
 Only download releases published from this official repository.

@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   Trophy,
 } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { LeagueSelector } from '../components/LeagueSelector';
 import { SectionHeading } from '../components/SectionHeading';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
@@ -93,7 +94,7 @@ export function ModelAccuracyDashboardPage({
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <SectionHeading title="MODEL ACCURACY & LEAGUE STATS" />
+        <SectionHeading title="MODEL STATS" />
         <button
           type="button"
           onClick={() => {
@@ -146,65 +147,62 @@ export function ModelAccuracyDashboardPage({
             onRetry={() => loadPerformance()}
           />
         ) : (
-          <div className="space-y-4">
-            <section className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div className="bg-[#292929] border border-[#DDAA18]/45 rounded-xl p-3">
-                <p className="text-[10px] font-bold uppercase text-white/60">Tracked</p>
-                <p className="text-lg font-extrabold text-white tabular-nums mt-0.5">
-                  {performance.totalTracked}
-                </p>
-                <p className="text-[10px] text-white/55 tabular-nums">
-                  {performance.pendingPredictions} pending
-                </p>
-              </div>
-              <div className="bg-[#292929] border border-[#DDAA18]/45 rounded-xl p-3">
-                <p className="text-[10px] font-bold uppercase text-white/60">Settled</p>
-                <p className="text-lg font-extrabold text-white tabular-nums mt-0.5">
-                  {performance.settledPredictions}
-                </p>
-                <p className="text-[10px] text-white/55 tabular-nums">
-                  {performance.correctPredictions}W / {performance.incorrectPredictions}L
-                </p>
-              </div>
-              <div className="bg-[#292929] border border-[#DDAA18]/45 rounded-xl p-3">
-                <p className="text-[10px] font-bold uppercase text-white/60">Accuracy</p>
-                <p className="text-lg font-extrabold text-[#43A842] tabular-nums mt-0.5">
-                  {performance.accuracyPct}%
-                </p>
-                <p className="text-[10px] text-white/55">Settled pre-match picks</p>
-              </div>
-              <div className="bg-[#292929] border border-[#DDAA18]/45 rounded-xl p-3">
-                <p className="text-[10px] font-bold uppercase text-white/60">Brier Score</p>
-                <p className="text-lg font-extrabold text-[#DDAA18] tabular-nums mt-0.5">
-                  {performance.brierScore !== null ? performance.brierScore.toFixed(4) : '—'}
-                </p>
-                <p className="text-[10px] text-white/55">Lower is better (0–1)</p>
-              </div>
-              <div className="bg-[#292929] border border-[#DDAA18]/45 rounded-xl p-3 col-span-2 sm:col-span-1">
-                <p className="text-[10px] font-bold uppercase text-white/60">Log Loss</p>
-                <p className="text-lg font-extrabold text-[#DDAA18] tabular-nums mt-0.5">
-                  {performance.logLoss !== null ? performance.logLoss.toFixed(4) : '—'}
-                </p>
-                <p className="text-[10px] text-white/55">Calibration penalty</p>
-              </div>
-            </section>
-
-            <section className="bg-[#292929] border-[1.5px] border-[#DDAA18]/65 rounded-2xl p-4 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#DDAA18]">
-                  <BarChart3 className="w-4 h-4" />
-                  <span>Machine Learning Calibration Status (70/30 Chronological Split)</span>
+          <div className="space-y-2.5">
+            <CollapsibleSection
+              title="Key Metrics"
+              icon={<Activity className="w-4 h-4 text-[#DDAA18]" />}
+              badge={`${performance.accuracyPct}% Acc`}
+              tone="charcoal"
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-3">
+                  <p className="text-[10px] font-bold uppercase text-white/60">Tracked</p>
+                  <p className="text-lg font-extrabold text-white tabular-nums mt-0.5">
+                    {performance.totalTracked}
+                  </p>
+                  <p className="text-[10px] text-white/55 tabular-nums">
+                    {performance.pendingPredictions} pending
+                  </p>
                 </div>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${
-                    performance.mlStatus.trained
-                      ? 'bg-[#43A842]/20 text-[#6EE76D] border border-[#43A842]/60'
-                      : 'bg-amber-500/15 text-amber-300 border border-amber-400/50'
-                  }`}
-                >
-                  {performance.mlStatus.trained ? 'ML Model Active' : 'Untrained (< 30 Settled)'}
-                </span>
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-3">
+                  <p className="text-[10px] font-bold uppercase text-white/60">Settled</p>
+                  <p className="text-lg font-extrabold text-white tabular-nums mt-0.5">
+                    {performance.settledPredictions}
+                  </p>
+                  <p className="text-[10px] text-white/55 tabular-nums">
+                    {performance.correctPredictions}W / {performance.incorrectPredictions}L
+                  </p>
+                </div>
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-3">
+                  <p className="text-[10px] font-bold uppercase text-white/60">Accuracy</p>
+                  <p className="text-lg font-extrabold text-[#43A842] tabular-nums mt-0.5">
+                    {performance.accuracyPct}%
+                  </p>
+                  <p className="text-[10px] text-white/55">Settled pre-match picks</p>
+                </div>
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-3">
+                  <p className="text-[10px] font-bold uppercase text-white/60">Brier Score</p>
+                  <p className="text-lg font-extrabold text-[#DDAA18] tabular-nums mt-0.5">
+                    {performance.brierScore !== null ? performance.brierScore.toFixed(4) : '—'}
+                  </p>
+                  <p className="text-[10px] text-white/55">Lower is better (0–1)</p>
+                </div>
+                <div className="bg-[#181818] border border-white/10 rounded-xl p-3 col-span-2 sm:col-span-1">
+                  <p className="text-[10px] font-bold uppercase text-white/60">Log Loss</p>
+                  <p className="text-lg font-extrabold text-[#DDAA18] tabular-nums mt-0.5">
+                    {performance.logLoss !== null ? performance.logLoss.toFixed(4) : '—'}
+                  </p>
+                  <p className="text-[10px] text-white/55">Calibration penalty</p>
+                </div>
               </div>
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              title="ML Status"
+              icon={<BarChart3 className="w-4 h-4 text-[#DDAA18]" />}
+              badge={performance.mlStatus.trained ? 'Active' : 'Training'}
+              tone="charcoal"
+            >
               <p className="text-xs text-white/85 leading-relaxed">{performance.mlStatus.reason}</p>
               {performance.mlStatus.trained ? (
                 <p className="text-xs text-[#DDAA18] font-bold tabular-nums">
@@ -215,13 +213,14 @@ export function ModelAccuracyDashboardPage({
               <p className="text-[11px] text-white/60 leading-relaxed border-t border-white/10 pt-2">
                 {performance.leakagePreventionNote}
               </p>
-            </section>
+            </CollapsibleSection>
 
             {performance.byModel.length > 0 ? (
-              <section className="bg-[#292929] border-[1.5px] border-[#DDAA18]/65 rounded-2xl p-4 space-y-3">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#DDAA18]">
-                  Model Performance Comparison
-                </h3>
+              <CollapsibleSection
+                title="Model Compare"
+                badge={`${performance.byModel.length}`}
+                tone="charcoal"
+              >
                 <div className="space-y-2">
                   {performance.byModel.map((row) => (
                     <div
@@ -249,13 +248,10 @@ export function ModelAccuracyDashboardPage({
                     </div>
                   ))}
                 </div>
-              </section>
+              </CollapsibleSection>
             ) : null}
 
-            <section className="bg-[#292929] border-[1.5px] border-[#DDAA18]/65 rounded-2xl p-4 space-y-3">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#DDAA18]">
-                Probability Calibration Curve Bins
-              </h3>
+            <CollapsibleSection title="Calibration" tone="charcoal">
               <div className="space-y-2.5">
                 {performance.calibrationBins.map((bin) => (
                   <div key={bin.label} className="space-y-1">
@@ -276,13 +272,14 @@ export function ModelAccuracyDashboardPage({
                   </div>
                 ))}
               </div>
-            </section>
+            </CollapsibleSection>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <section className="bg-[#292929] border border-[#DDAA18]/50 rounded-2xl p-4 space-y-2.5">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#DDAA18]">
-                  Accuracy by Market
-                </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <CollapsibleSection
+                title="By Market"
+                badge={`${performance.byMarket.length}`}
+                tone="charcoal"
+              >
                 {performance.byMarket.length === 0 ? (
                   <p className="text-xs text-white/60">No settled predictions recorded yet.</p>
                 ) : (
@@ -301,12 +298,13 @@ export function ModelAccuracyDashboardPage({
                     ))}
                   </div>
                 )}
-              </section>
+              </CollapsibleSection>
 
-              <section className="bg-[#292929] border border-[#DDAA18]/50 rounded-2xl p-4 space-y-2.5">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#DDAA18]">
-                  Accuracy by Competition
-                </h3>
+              <CollapsibleSection
+                title="By League"
+                badge={`${performance.byCompetition.length}`}
+                tone="charcoal"
+              >
                 {performance.byCompetition.length === 0 ? (
                   <p className="text-xs text-white/60">No settled predictions recorded yet.</p>
                 ) : (
@@ -325,14 +323,11 @@ export function ModelAccuracyDashboardPage({
                     ))}
                   </div>
                 )}
-              </section>
+              </CollapsibleSection>
             </div>
 
             {performance.byConfidence.length > 0 ? (
-              <section className="bg-[#292929] border border-[#DDAA18]/50 rounded-2xl p-4 space-y-2.5">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#DDAA18]">
-                  Accuracy by Confidence Tier
-                </h3>
+              <CollapsibleSection title="By Confidence" tone="charcoal">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {performance.byConfidence.map((tier) => (
                     <div
@@ -350,7 +345,7 @@ export function ModelAccuracyDashboardPage({
                     </div>
                   ))}
                 </div>
-              </section>
+              </CollapsibleSection>
             ) : null}
 
             <div className="flex justify-end">

@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Target,
 } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { LeagueSelector } from '../components/LeagueSelector';
 import { SectionHeading } from '../components/SectionHeading';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
@@ -122,7 +123,7 @@ export function BestAnalysedMatchesPage({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <SectionHeading title="BEST ANALYSED MATCHES" />
+        <SectionHeading title="BEST MATCHES" />
         <div className="flex items-center gap-2 shrink-0">
           {siteContent.betSlipEnabled ? (
             <button
@@ -176,42 +177,45 @@ export function BestAnalysedMatchesPage({
         })}
       </div>
 
-      <div className="bg-[#181818] border border-[#DDAA18]/45 rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-white/80 leading-relaxed">
-        <AlertTriangle className="w-4 h-4 text-[#DDAA18] shrink-0 mt-0.5" />
-        <p>
+      <CollapsibleSection
+        title="Match Summary"
+        icon={<AlertTriangle className="w-4 h-4 text-[#DDAA18]" />}
+        badge={!loading && !error && payload ? `${qualified.length} Picks` : undefined}
+        tone="surface"
+      >
+        {!loading && !error && payload ? (
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="bg-[#292929] border border-[#DDAA18]/40 rounded-xl p-3">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">
+                Fixtures Scanned
+              </p>
+              <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums mt-0.5">
+                {payload.totalAnalysed}
+              </p>
+            </div>
+            <div className="bg-[#292929] border border-[#DDAA18]/40 rounded-xl p-3">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">
+                Showing Picks
+              </p>
+              <p className="text-lg sm:text-xl font-extrabold text-[#43A842] tabular-nums mt-0.5">
+                {qualified.length}
+              </p>
+            </div>
+            <div className="bg-[#292929] border border-[#DDAA18]/40 rounded-xl p-3">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">
+                Skipped (Thin Data)
+              </p>
+              <p className="text-lg sm:text-xl font-extrabold text-[#DDAA18] tabular-nums mt-0.5">
+                {payload.insufficientCount}
+              </p>
+            </div>
+          </div>
+        ) : null}
+        <p className="text-xs text-white/80 leading-relaxed">
           {payload?.disclaimer ||
             'Matches are ranked strictly by verified data completeness, multi-model agreement (Dixon-Coles Poisson, Elo ratings, and statistical form), and sample consistency—never by club reputation or low odds. All figures are probabilistic assessments and never guaranteed.'}
         </p>
-      </div>
-
-      {!loading && !error && payload ? (
-        <section className="grid grid-cols-3 gap-2.5">
-          <div className="bg-[#292929] border border-[#DDAA18]/40 rounded-xl p-3">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">
-              Fixtures Scanned
-            </p>
-            <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums mt-0.5">
-              {payload.totalAnalysed}
-            </p>
-          </div>
-          <div className="bg-[#292929] border border-[#DDAA18]/40 rounded-xl p-3">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">
-              Showing Picks
-            </p>
-            <p className="text-lg sm:text-xl font-extrabold text-[#43A842] tabular-nums mt-0.5">
-              {qualified.length}
-            </p>
-          </div>
-          <div className="bg-[#292929] border border-[#DDAA18]/40 rounded-xl p-3">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">
-              Skipped (Thin Data)
-            </p>
-            <p className="text-lg sm:text-xl font-extrabold text-[#DDAA18] tabular-nums mt-0.5">
-              {payload.insufficientCount}
-            </p>
-          </div>
-        </section>
-      ) : null}
+      </CollapsibleSection>
 
       {loading ? (
         <LoadingState label="Running Poisson, Elo & form agreement checks across fixtures..." />

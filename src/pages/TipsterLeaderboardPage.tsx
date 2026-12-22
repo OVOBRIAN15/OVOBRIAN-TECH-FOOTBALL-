@@ -12,6 +12,7 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SectionHeading } from '../components/SectionHeading';
 import { useAppAuth } from '../context/AppAuthContext';
 import {
@@ -266,10 +267,10 @@ export function TipsterLeaderboardPage() {
             </span>
             <div>
               <h2 className="text-sm sm:text-base font-extrabold text-[#DDAA18]">
-                Daily Free Tipster Accuracy Leaderboard
+                TIPSTER BOARD
               </h2>
               <p className="text-[11px] text-white/70">
-                Submit 1 daily pick from upcoming fixtures, track streaks, and settle from real scores.
+                Daily accuracy rankings settled from real scores.
               </p>
             </div>
           </div>
@@ -345,11 +346,11 @@ export function TipsterLeaderboardPage() {
         </div>
 
         {/* Submit 1-Pick Challenge */}
-        <div className="bg-[#181818] border border-[#DDAA18]/40 rounded-xl p-3 space-y-2.5">
-          <p className="text-[11px] font-extrabold uppercase text-[#DDAA18] flex items-center gap-1.5">
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>Post Today&apos;s Verified Tipster Pick</span>
-          </p>
+        <CollapsibleSection
+          title="Post a Pick"
+          icon={<PlusCircle className="w-4 h-4 text-[#DDAA18]" />}
+          tone="surface"
+        >
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
@@ -440,7 +441,7 @@ export function TipsterLeaderboardPage() {
               {publishing ? 'Posting...' : 'Post Tipster Pick'}
             </button>
           </div>
-        </div>
+        </CollapsibleSection>
 
         {statusMsg ? (
           <p className="text-xs text-[#42B874] bg-[#080808] border border-[#42B874]/50 rounded-xl px-3 py-2 font-bold">
@@ -524,7 +525,7 @@ export function TipsterLeaderboardPage() {
       </div>
 
       {/* Recent Picks Log */}
-      <SectionHeading title={`Picks in Selected Battle (${periodPicks.length})`} />
+      <SectionHeading title={`Recent Picks (${periodPicks.length})`} />
       <div className="space-y-2">
         {periodPicks.slice(0, 20).map((pick) => (
           <div

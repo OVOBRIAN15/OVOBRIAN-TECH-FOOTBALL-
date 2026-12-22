@@ -21,9 +21,9 @@ export const APP_CONFIG = {
   appVersion:
     (import.meta.env.VITE_APP_VERSION as string | undefined)?.trim() || '1.0.0',
   githubRepo: 'OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-',
-  apkAssetName: 'CORRECT.SCORE.apk',
+  apkAssetName: 'CORRECT.SCORE.V1.0.0.apk',
   apkLatestDownloadUrl:
-    'https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.apk',
+    'https://github.com/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest/download/CORRECT.SCORE.V1.0.0.apk',
   latestReleaseApiUrl:
     'https://api.github.com/repos/OVOBRIAN15/OVOBRIAN-TECH-FOOTBALL-/releases/latest',
   latestReleasePageUrl:

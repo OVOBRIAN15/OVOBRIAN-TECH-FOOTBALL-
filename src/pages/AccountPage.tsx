@@ -172,7 +172,7 @@ export function AccountPage({ onNavigate }: AccountPageProps) {
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="OPTIONAL ACCOUNT & CLOUD SYNC" />
+      <SectionHeading title="MY ACCOUNT" />
 
       <div className="bg-[#292929] border-[1.5px] border-[#DDAA18] rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex items-start justify-between gap-3">

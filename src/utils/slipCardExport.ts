@@ -294,3 +294,159 @@ export function downloadWinningPickCardPng(
   const safeId = String(match.id || 'pick').replace(/[^a-zA-Z0-9_-]/g, '');
   triggerCanvasDownload(canvas, `ovobrian-result-${safeId}.png`);
 }
+
+export function formatTierWinningSummaryText(params: {
+  tierLabel: string;
+  matches: FootballMatch[];
+  wonCount: number;
+  lostCount: number;
+  winRate: number;
+  avgWinOdd: string;
+}): string {
+  const rows = params.matches.slice(0, 12).map((m) => {
+    const won = m.prediction?.outcome === 'won';
+    const icon = won ? '✅' : '❌';
+    const score = `${m.home.score}-${m.away.score}`;
+    const tip = (m.prediction?.tip || '').replace(/^TIP:\s*/i, '');
+    const odd = m.prediction?.odd ? ` @${m.prediction.odd}` : '';
+    return `${icon} ${m.home.team.shortName} ${score} ${m.away.team.shortName} — ${tip}${odd}`;
+  });
+  return [
+    `*OVOBRIAN TECH FOOTBALL*`,
+    `🏆 *${params.tierLabel.toUpperCase()} — RESULTS*`,
+    `Record: ${params.wonCount} WOON / ${params.lostCount} Missed (${params.winRate}% Win Rate · Avg Odd ${params.avgWinOdd})`,
+    '',
+    ...rows,
+    '',
+    'Track live tips & join on OVOBRIAN TECH FOOTBALL.',
+  ].join('\n');
+}
+
+export function downloadTierWinningPosterPng(params: {
+  tierLabel: string;
+  matches: FootballMatch[];
+  wonCount: number;
+  lostCount: number;
+  winRate: number;
+  avgWinOdd: string;
+}): void {
+  const list = params.matches.slice(0, 8);
+  const width = 960;
+  const headerH = 260;
+  const rowH = 74;
+  const footerH = 78;
+  const height = headerH + Math.max(1, list.length) * rowH + footerH;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.fillStyle = '#080808';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = '#DDAA18';
+  ctx.lineWidth = 5;
+  drawRoundedRect(ctx, 20, 20, width - 40, height - 40, 26);
+  ctx.stroke();
+
+  // Brand + tier badge
+  ctx.fillStyle = '#DDAA18';
+  ctx.font = '800 32px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('OVOBRIAN TECH FOOTBALL', 54, 78);
+
+  ctx.fillStyle = '#42B874';
+  drawRoundedRect(ctx, width - 310, 44, 256, 46, 23);
+  ctx.fill();
+  ctx.fillStyle = '#080808';
+  ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(truncateText(ctx, params.tierLabel.toUpperCase(), 224), width - 182, 74);
+  ctx.textAlign = 'left';
+
+  ctx.fillStyle = '#9ca3af';
+  ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(
+    `Verified Matchday Recap · ${new Date().toLocaleDateString()}`,
+    54,
+    114,
+  );
+
+  // KPI strip
+  ctx.fillStyle = '#1b1b1b';
+  drawRoundedRect(ctx, 52, 138, width - 104, 96, 18);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(221, 170, 24, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const colW = (width - 104) / 3;
+  const drawKpi = (label: string, val: string, color: string, idx: number) => {
+    const cx = 52 + colW * idx + colW / 2;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#a3a3a3';
+    ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(label, cx, 170);
+    ctx.fillStyle = color;
+    ctx.font = '800 32px "JetBrains Mono", monospace';
+    ctx.fillText(val, cx, 212);
+  };
+  drawKpi('WOON / MISSED', `${params.wonCount} / ${params.lostCount}`, '#42B874', 0);
+  drawKpi('WIN RATE', `${params.winRate}%`, '#DDAA18', 1);
+  drawKpi('AVG WIN ODD', params.avgWinOdd, '#ffffff', 2);
+  ctx.textAlign = 'left';
+
+  // Match rows
+  let y = headerH;
+  list.forEach((m) => {
+    const isWon = m.prediction?.outcome === 'won';
+    ctx.fillStyle = '#151515';
+    drawRoundedRect(ctx, 52, y, width - 104, 60, 12);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 20px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(
+      truncateText(
+        ctx,
+        `${m.home.team.shortName} ${m.home.score}-${m.away.score} ${m.away.team.shortName}`,
+        410,
+      ),
+      72,
+      y + 37,
+    );
+
+    const tipText = m.prediction
+      ? `${m.prediction.tip.replace(/^TIP:\s*/i, '')} @${m.prediction.odd}`
+      : '—';
+    ctx.fillStyle = '#DDAA18';
+    ctx.font = '700 17px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(truncateText(ctx, tipText, 270), width - 196, y + 36);
+
+    ctx.fillStyle = isWon ? '#43A842' : '#DC2626';
+    drawRoundedRect(ctx, width - 180, y + 13, 110, 34, 17);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 15px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(isWon ? 'WOON ✓' : 'MISSED', width - 125, y + 35);
+    ctx.textAlign = 'left';
+
+    y += rowH;
+  });
+
+  ctx.fillStyle = '#9ca3af';
+  ctx.font = '600 15px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('Separate Tier Results · Analytical sports insights only', 54, height - 38);
+  ctx.fillStyle = '#DDAA18';
+  ctx.font = '800 15px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('ovobriantechfootball', width - 54, height - 38);
+  ctx.textAlign = 'left';
+
+  const slug = params.tierLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  triggerCanvasDownload(canvas, `ovobrian-${slug}-recap.png`);
+}
+

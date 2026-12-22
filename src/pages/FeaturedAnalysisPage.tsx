@@ -103,7 +103,7 @@ export function FeaturedAnalysisPage({
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="FEATURED MATCH STATISTICAL PREVIEW" />
+      <SectionHeading title="MATCH PREVIEW" />
 
       <LeagueSelector value={league} onChange={setLeague} />
 

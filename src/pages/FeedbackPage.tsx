@@ -287,7 +287,7 @@ export function FeedbackPage() {
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="COMMENTS, FEEDBACK & SUPPORT" />
+      <SectionHeading title="FEEDBACK" />
 
       <div className="grid grid-cols-2 gap-2">
         <button

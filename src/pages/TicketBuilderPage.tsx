@@ -11,6 +11,7 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SectionHeading } from '../components/SectionHeading';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
 import { TeamLogo } from '../components/TeamLogo';
@@ -356,7 +357,7 @@ export function TicketBuilderPage({
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <SectionHeading title="ACCA & TREBLE BUILDER" />
+        <SectionHeading title="TICKET BUILDER" />
         <button
           type="button"
           onClick={() => setShuffleSeed((s) => s + 1)}
@@ -368,26 +369,33 @@ export function TicketBuilderPage({
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <div className="bg-[#292929] border border-[#DDAA18]/45 rounded-xl p-3">
-          <p className="text-[10px] font-bold uppercase text-white/60">Upcoming</p>
-          <p className="text-lg font-extrabold text-white tabular-nums">
-            {loading ? '—' : upcomingMatches.length}
-          </p>
+      <CollapsibleSection
+        title="Overview"
+        icon={<Layers className="w-4 h-4 text-[#DDAA18]" />}
+        badge={!loading ? `${tickets.length} Ready` : undefined}
+        tone="charcoal"
+      >
+        <div className="grid grid-cols-3 gap-2">
+          <div className="bg-[#141414] border border-white/10 rounded-xl p-3">
+            <p className="text-[10px] font-bold uppercase text-white/60">Upcoming</p>
+            <p className="text-lg font-extrabold text-white tabular-nums">
+              {loading ? '—' : upcomingMatches.length}
+            </p>
+          </div>
+          <div className="bg-[#141414] border border-white/10 rounded-xl p-3">
+            <p className="text-[10px] font-bold uppercase text-white/60">Active Leagues</p>
+            <p className="text-lg font-extrabold text-[#DDAA18] tabular-nums">
+              {loading ? '—' : leagueCoverageCount}
+            </p>
+          </div>
+          <div className="bg-[#141414] border border-white/10 rounded-xl p-3">
+            <p className="text-[10px] font-bold uppercase text-white/60">Tickets Ready</p>
+            <p className="text-lg font-extrabold text-[#43A842] tabular-nums">
+              {loading ? '—' : tickets.length}
+            </p>
+          </div>
         </div>
-        <div className="bg-[#292929] border border-[#DDAA18]/45 rounded-xl p-3">
-          <p className="text-[10px] font-bold uppercase text-white/60">Active Leagues</p>
-          <p className="text-lg font-extrabold text-[#DDAA18] tabular-nums">
-            {loading ? '—' : leagueCoverageCount}
-          </p>
-        </div>
-        <div className="bg-[#292929] border border-[#DDAA18]/45 rounded-xl p-3">
-          <p className="text-[10px] font-bold uppercase text-white/60">Tickets Ready</p>
-          <p className="text-lg font-extrabold text-[#43A842] tabular-nums">
-            {loading ? '—' : tickets.length}
-          </p>
-        </div>
-      </div>
+      </CollapsibleSection>
 
       {loading ? (
         <LoadingState label="Scanning upcoming fixtures across 50 leagues..." />

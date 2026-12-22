@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
+  Bell,
+  BellRing,
   Check,
   CheckSquare,
   Clock,
@@ -19,6 +21,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { CountryFlag } from '../components/CountryFlag';
 import { GlobalAnnouncementsBanner } from '../components/GlobalAnnouncementsBanner';
 import { TeamLogo } from '../components/TeamLogo';
@@ -31,6 +34,12 @@ import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import { useBetSlip } from '../context/BetSlipContext';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchFixtures } from '../services/footballApi';
+import {
+  REMINDERS_CHANGED_EVENT,
+  loadKickoffRemindersState,
+  reminderKeyOf,
+  toggleKickoffReminder,
+} from '../utils/kickoffReminders';
 import type { FootballMatch, TipCategory } from '../types/football';
 
 interface DailyFreeTipsPageProps {
@@ -93,6 +102,104 @@ function isOneXTwoTip(tip?: string): boolean {
   return clean === 'TIP: Home Win' || clean === 'TIP: Away Win' || clean === 'TIP: Draw';
 }
 
+function FormStrip({ form, align = 'left' }: { form?: string; align?: 'left' | 'right' }) {
+  const letters = String(form || '')
+    .toUpperCase()
+    .replace(/[^WDL]/g, '')
+    .slice(-5)
+    .split('');
+  if (letters.length === 0) return null;
+  return (
+    <div
+      className={`inline-flex items-center gap-0.5 ${align === 'right' ? 'justify-end' : 'justify-start'}`}
+      aria-label={`Last ${letters.length} form: ${letters.join(' ')}`}
+      title={`Recent form: ${letters.join('-')}`}
+    >
+      {letters.map((ch, idx) => (
+        <span
+          key={`${ch}-${idx}`}
+          className={`w-[15px] h-[15px] rounded text-[9px] font-extrabold inline-flex items-center justify-center leading-none ${
+            ch === 'W'
+              ? 'bg-[#43A842] text-white'
+              : ch === 'D'
+                ? 'bg-[#DDAA18] text-[#080808]'
+                : 'bg-[#DC2626] text-white'
+          }`}
+        >
+          {ch}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function resolveDisplayPick(
+  item: FootballMatch,
+  riskMode: 'safe' | 'value',
+): { tip: string; odd: string; confidence: number; isValueAlt: boolean } {
+  const baseTip = item.prediction?.tip || 'TIP: Home Win';
+  const baseOdd = item.prediction?.odd || '1.40';
+  const baseConf =
+    typeof item.prediction?.confidence === 'number' ? item.prediction.confidence : 75;
+  const baseOddNum = parseFloat(baseOdd) || 1.4;
+
+  if (riskMode === 'safe' || item.status.state === 'post' || baseOddNum >= 2.35) {
+    return { tip: baseTip, odd: baseOdd, confidence: baseConf, isValueAlt: false };
+  }
+
+  const probs = item.prediction?.probabilities;
+  const sec = item.prediction?.secondaryMarkets;
+  const proj = item.prediction?.projectedScore;
+
+  if (probs) {
+    if (probs.home >= 47 && (probs.over25 >= 48 || probs.btts >= 48)) {
+      const p = Math.min(0.62, Math.max(0.32, (probs.home / 100) * 0.78));
+      return {
+        tip: 'TIP: Home & Over 1.5',
+        odd: Math.max(1.85, Math.min(2.85, (1 / p) * 0.92)).toFixed(2),
+        confidence: Math.round(Math.max(48, Math.min(72, p * 120))),
+        isValueAlt: true,
+      };
+    }
+    if (probs.away >= 45 && (probs.over25 >= 48 || probs.btts >= 48)) {
+      const p = Math.min(0.6, Math.max(0.3, (probs.away / 100) * 0.78));
+      return {
+        tip: 'TIP: Away & Over 1.5',
+        odd: Math.max(1.95, Math.min(3.1, (1 / p) * 0.92)).toFixed(2),
+        confidence: Math.round(Math.max(46, Math.min(70, p * 120))),
+        isValueAlt: true,
+      };
+    }
+    if (sec?.btts && probs.btts >= 52 && sec.btts.label.includes('Yes')) {
+      return {
+        tip: sec.btts.label,
+        odd: sec.btts.odd,
+        confidence: Math.min(70, sec.btts.prob),
+        isValueAlt: true,
+      };
+    }
+    if (sec?.overUnder25 && parseFloat(sec.overUnder25.odd) >= 1.72) {
+      return {
+        tip: sec.overUnder25.label,
+        odd: sec.overUnder25.odd,
+        confidence: Math.min(70, sec.overUnder25.prob),
+        isValueAlt: true,
+      };
+    }
+  }
+
+  if (proj && !['0-0', '1-1', '2-2'].includes(proj)) {
+    return {
+      tip: `TIP: Score ${proj}`,
+      odd: proj === '1-0' || proj === '0-1' ? '6.40' : '7.40',
+      confidence: 42,
+      isValueAlt: true,
+    };
+  }
+
+  return { tip: baseTip, odd: baseOdd, confidence: baseConf, isValueAlt: false };
+}
+
 export function DailyFreeTipsPage({
   refreshToken,
   onInspectMatch,
@@ -119,6 +226,7 @@ export function DailyFreeTipsPage({
   const [matches, setMatches] = useState<FootballMatch[]>([]);
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'ended'>('all');
   const [marketFilter, setMarketFilter] = useState<MarketFilter>('all');
+  const [riskMode, setRiskMode] = useState<'safe' | 'value'>('safe');
   const [leagueFilter, setLeagueFilter] = useState<string>('all');
   const [loading, setLoading] = useState(!isVipLocked);
   const [error, setError] = useState<string | null>(null);
@@ -172,6 +280,20 @@ export function DailyFreeTipsPage({
     () => favoriteTeams.map((team) => team.trim().toLowerCase()).filter(Boolean),
     [favoriteTeams],
   );
+
+  const [remindedKeys, setRemindedKeys] = useState<Set<string>>(() => {
+    const state = loadKickoffRemindersState();
+    return new Set(state.items.map((it) => reminderKeyOf(it.leagueCode, it.matchId)));
+  });
+
+  useEffect(() => {
+    const sync = () => {
+      const state = loadKickoffRemindersState();
+      setRemindedKeys(new Set(state.items.map((it) => reminderKeyOf(it.leagueCode, it.matchId))));
+    };
+    window.addEventListener(REMINDERS_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(REMINDERS_CHANGED_EVENT, sync);
+  }, []);
 
   const toggleFavoriteTeam = useCallback(
     (teamLabel: string, altLabel?: string) => {
@@ -418,6 +540,33 @@ export function DailyFreeTipsPage({
                 </button>
               );
             })}
+
+            {!isVipRoom ? (
+              <div className="ml-auto flex items-center gap-0.5 bg-black/30 p-0.5 rounded-xl shrink-0 border border-white/15">
+                <button
+                  type="button"
+                  onClick={() => setRiskMode('safe')}
+                  className={`min-h-[30px] px-2.5 rounded-lg text-[10px] font-extrabold uppercase whitespace-nowrap cursor-pointer transition ${
+                    riskMode === 'safe'
+                      ? 'bg-[#43A842] text-white'
+                      : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  Safe Pick
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRiskMode('value')}
+                  className={`min-h-[30px] px-2.5 rounded-lg text-[10px] font-extrabold uppercase whitespace-nowrap cursor-pointer transition ${
+                    riskMode === 'value'
+                      ? 'bg-[#FFA81D] text-[#080808]'
+                      : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  Higher Odd
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {availableLeagueOptions.length > 1 ? (
@@ -499,34 +648,41 @@ export function DailyFreeTipsPage({
             ) : null}
 
         {!loading && !error && categoryMetrics.total > 0 ? (
-          <section className="bg-[#080808] border border-[#DDAA18]/65 rounded-2xl p-3 sm:p-3.5 text-white grid grid-cols-2 sm:grid-cols-4 gap-2 shadow-sm">
-            <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
-              <p className="text-[10px] font-bold uppercase text-white/60">Upcoming & Live</p>
-              <p className="text-sm sm:text-base font-extrabold text-[#DDAA18] tabular-nums">
-                {categoryMetrics.activeCount} Matches
-              </p>
+          <CollapsibleSection
+            title="Quick Stats"
+            icon={<BarChart3 className="w-4 h-4 text-[#DDAA18]" />}
+            badge={`${categoryMetrics.activeCount} Active`}
+            tone="dark"
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
+                <p className="text-[10px] font-bold uppercase text-white/60">Upcoming & Live</p>
+                <p className="text-sm sm:text-base font-extrabold text-[#DDAA18] tabular-nums">
+                  {categoryMetrics.activeCount} Matches
+                </p>
+              </div>
+              <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
+                <p className="text-[10px] font-bold uppercase text-white/60">Direct 1X2 Calls</p>
+                <p className="text-sm sm:text-base font-extrabold text-[#43A842] tabular-nums">
+                  {categoryMetrics.oneXTwoCount} Picks · {categoryMetrics.drawAlertCount} Draw Alerts
+                </p>
+              </div>
+              <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
+                <p className="text-[10px] font-bold uppercase text-white/60">Settled Win Rate</p>
+                <p className="text-sm sm:text-base font-extrabold text-[#43A842] tabular-nums">
+                  {categoryMetrics.endedCount > 0
+                    ? `${categoryMetrics.winRate}% (${categoryMetrics.wonCount}/${categoryMetrics.endedCount})`
+                    : 'Tracking Live'}
+                </p>
+              </div>
+              <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
+                <p className="text-[10px] font-bold uppercase text-white/60">Avg Confidence</p>
+                <p className="text-sm sm:text-base font-extrabold text-white tabular-nums">
+                  {categoryMetrics.avgConfidence}%
+                </p>
+              </div>
             </div>
-            <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
-              <p className="text-[10px] font-bold uppercase text-white/60">Direct 1X2 Calls</p>
-              <p className="text-sm sm:text-base font-extrabold text-[#43A842] tabular-nums">
-                {categoryMetrics.oneXTwoCount} Picks · {categoryMetrics.drawAlertCount} Draw Alerts
-              </p>
-            </div>
-            <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
-              <p className="text-[10px] font-bold uppercase text-white/60">Settled Win Rate</p>
-              <p className="text-sm sm:text-base font-extrabold text-[#43A842] tabular-nums">
-                {categoryMetrics.endedCount > 0
-                  ? `${categoryMetrics.winRate}% (${categoryMetrics.wonCount}/${categoryMetrics.endedCount})`
-                  : 'Tracking Live'}
-              </p>
-            </div>
-            <div className="bg-[#181818] border border-white/10 rounded-xl px-3 py-2">
-              <p className="text-[10px] font-bold uppercase text-white/60">Avg Confidence</p>
-              <p className="text-sm sm:text-base font-extrabold text-white tabular-nums">
-                {categoryMetrics.avgConfidence}%
-              </p>
-            </div>
-          </section>
+          </CollapsibleSection>
         ) : null}
 
         {loading ? (
@@ -598,11 +754,12 @@ export function DailyFreeTipsPage({
                   const isLive = item.status.state === 'in';
                   const isWon = isEnded && item.prediction?.outcome === 'won';
                   const isLost = isEnded && item.prediction?.outcome === 'lost';
-                  const confidencePct =
-                    typeof item.prediction?.confidence === 'number'
-                      ? item.prediction.confidence
-                      : 75;
-                  const primarySlipKey = `${category}-${item.leagueCode}-${item.id}`;
+                  const displayPick = resolveDisplayPick(
+                    item,
+                    !isVipRoom ? riskMode : 'safe',
+                  );
+                  const confidencePct = displayPick.confidence;
+                  const primarySlipKey = `${category}-${displayPick.isValueAlt ? 'val-' : ''}${item.leagueCode}-${item.id}`;
                   const inSlipPrimary = hasSelection(primarySlipKey);
 
                   const sec = item.prediction?.secondaryMarkets;
@@ -767,6 +924,7 @@ export function DailyFreeTipsPage({
                               />
                               <span>{homeFollowed ? t('following') : t('followClub')}</span>
                             </button>
+                            <FormStrip form={item.home.form} align="left" />
                           </div>
 
                           <div className="flex flex-col items-center gap-1">
@@ -840,6 +998,7 @@ export function DailyFreeTipsPage({
                                 <span>{awayFollowed ? t('following') : t('followClub')}</span>
                               </button>
                             </div>
+                            <FormStrip form={item.away.form} align="right" />
                             <span className="inline-flex items-center gap-1 font-extrabold text-[11px] text-[#374151] tabular-nums">
                               <ShieldCheck className="w-3 h-3 text-[#268427] shrink-0" />
                               <span>{confidencePct}% Conf</span>
@@ -981,11 +1140,56 @@ export function DailyFreeTipsPage({
                         ) : null}
 
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="inline-flex items-center justify-center text-center leading-snug bg-[#43A842] text-white font-bold text-xs sm:text-sm px-3.5 py-2 rounded-full min-w-[100px] max-w-full">
-                            {item.prediction?.tip || 'TIP: Home Win'}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap max-w-full">
+                            <span
+                              className={`inline-flex items-center justify-center text-center leading-snug text-white font-bold text-xs sm:text-sm px-3.5 py-2 rounded-full min-w-[100px] max-w-full ${
+                                displayPick.isValueAlt ? 'bg-[#B45309]' : 'bg-[#43A842]'
+                              }`}
+                            >
+                              {displayPick.tip}
+                            </span>
+                            {displayPick.isValueAlt ? (
+                              <span className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#FFA81D]/20 text-[#92400E] border border-[#FFA81D]/60">
+                                Higher Odd
+                              </span>
+                            ) : null}
+                          </div>
 
                           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                            {!isEnded && !isLive ? (() => {
+                              const remKey = reminderKeyOf(item.leagueCode, item.id);
+                              const isReminded = remindedKeys.has(remKey);
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleKickoffReminder({
+                                      matchId: item.id,
+                                      leagueCode: item.leagueCode,
+                                      leagueName: item.leagueName,
+                                      homeName: item.home.team.shortName,
+                                      awayName: item.away.team.shortName,
+                                      date: item.date,
+                                      tip: displayPick.tip,
+                                    });
+                                  }}
+                                  aria-label={isReminded ? 'Remove 15-minute kickoff reminder' : 'Set 15-minute kickoff reminder'}
+                                  title={isReminded ? 'Reminder ON (15m before kickoff)' : 'Alert me 15m before kickoff'}
+                                  className={`min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full border transition cursor-pointer ${
+                                    isReminded
+                                      ? 'bg-[#DDAA18] text-[#080808] border-[#DDAA18]'
+                                      : 'bg-gray-100 text-[#374151] border-gray-300 hover:bg-gray-200'
+                                  }`}
+                                >
+                                  {isReminded ? (
+                                    <BellRing className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Bell className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              );
+                            })() : null}
                             {siteContent.betSlipEnabled && !isEnded ? (
                               <button
                                 type="button"
@@ -997,12 +1201,12 @@ export function DailyFreeTipsPage({
                                     leagueCode: item.leagueCode,
                                     leagueName: item.leagueName,
                                     category,
-                                    categoryLabel: tagLabel,
+                                    categoryLabel: displayPick.isValueAlt ? 'Higher Odd Pick' : tagLabel,
                                     homeName: item.home.team.shortName,
                                     awayName: item.away.team.shortName,
                                     date: item.date,
-                                    tip: item.prediction?.tip || 'TIP: Home Win',
-                                    odd: item.prediction?.odd || '1.40',
+                                    tip: displayPick.tip,
+                                    odd: displayPick.odd,
                                     confidence: confidencePct,
                                     marketKind: 'primary',
                                   });
@@ -1024,7 +1228,7 @@ export function DailyFreeTipsPage({
                             ) : null}
 
                             <span className="inline-flex items-center justify-center bg-[#FFA81D] text-white font-extrabold text-sm px-3.5 py-2 rounded-full min-w-[62px] tabular-nums shrink-0">
-                              {item.prediction?.odd || '1.40'}
+                              {displayPick.odd}
                             </span>
                           </div>
                         </div>

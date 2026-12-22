@@ -1531,7 +1531,7 @@ export function BetSlipDrawer({ hideFloatingBar }: { hideFloatingBar?: boolean }
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 bg-[#292929] rounded-xl p-2.5 tabular-nums">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#292929] rounded-xl p-2.5 tabular-nums">
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-white/65 font-bold">
                       Total Odds
@@ -1540,7 +1540,7 @@ export function BetSlipDrawer({ hideFloatingBar }: { hideFloatingBar?: boolean }
                       {combinedOdds.toFixed(2)}x
                     </p>
                   </div>
-                  <div className="text-center">
+                  <div className="text-right sm:text-center">
                     <p className="text-[10px] uppercase tracking-wider text-white/65 font-bold">
                       Joint Prob
                     </p>
@@ -1548,12 +1548,20 @@ export function BetSlipDrawer({ hideFloatingBar }: { hideFloatingBar?: boolean }
                       {jointHitEstimatePct}%
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="sm:text-center">
                     <p className="text-[10px] uppercase tracking-wider text-white/65 font-bold">
                       Est. Return
                     </p>
-                    <p className="text-base font-extrabold text-[#43A842]">
+                    <p className="text-base font-extrabold text-[#DDAA18]">
                       {Math.round(potentialReturn).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] uppercase tracking-wider text-white/65 font-bold">
+                      Net Profit
+                    </p>
+                    <p className="text-base font-extrabold text-[#43A842]">
+                      +{Math.max(0, Math.round(potentialReturn - (stake || 0))).toLocaleString()}
                     </p>
                   </div>
                 </div>

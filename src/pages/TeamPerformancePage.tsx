@@ -74,7 +74,7 @@ export function TeamPerformancePage({ refreshToken }: TeamPerformancePageProps) 
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="TEAM PERFORMANCE & FORM" />
+      <SectionHeading title="TEAM FORM" />
 
       <LeagueSelector value={league} onChange={setLeague} />
 

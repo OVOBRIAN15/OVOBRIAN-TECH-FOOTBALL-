@@ -197,7 +197,7 @@ export function MatchStatisticsPage({
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="DEEP MATCH ANALYSIS & STATS" />
+      <SectionHeading title="MATCH STATS" />
 
       <LeagueSelector value={league} onChange={setLeague} />
 

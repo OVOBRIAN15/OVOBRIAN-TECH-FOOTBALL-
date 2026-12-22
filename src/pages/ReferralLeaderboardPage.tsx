@@ -10,6 +10,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
+import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SectionHeading } from '../components/SectionHeading';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
@@ -83,7 +84,7 @@ export function ReferralLeaderboardPage({ onNavigate }: ReferralLeaderboardPageP
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionHeading title="Referral Leaderboard" />
+        <SectionHeading title="REFERRALS" />
         <button
           type="button"
           onClick={() => void loadData()}
@@ -96,11 +97,12 @@ export function ReferralLeaderboardPage({ onNavigate }: ReferralLeaderboardPageP
       </div>
 
       {/* Rewards Rules Summary */}
-      <section className="bg-[#292929] border-[1.5px] border-[#DDAA18]/80 rounded-2xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-[#DDAA18] font-extrabold text-xs uppercase tracking-wider">
-          <Gift className="w-4 h-4 shrink-0" />
-          <span>Referral Rewards & Milestone Bonuses</span>
-        </div>
+      <CollapsibleSection
+        title="Reward Rules"
+        icon={<Gift className="w-4 h-4 text-[#DDAA18]" />}
+        badge={`+${settings.referralBonusDays}d/Friend`}
+        tone="charcoal"
+      >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="bg-[#080808] border border-white/10 rounded-xl p-3">
             <p className="text-[10px] font-bold uppercase text-white/60">Every Friend</p>
@@ -123,7 +125,7 @@ export function ReferralLeaderboardPage({ onNavigate }: ReferralLeaderboardPageP
             </div>
           ))}
         </div>
-      </section>
+      </CollapsibleSection>
 
       {/* Signed-in User Status Card */}
       {user && vipStatus?.referralCode ? (

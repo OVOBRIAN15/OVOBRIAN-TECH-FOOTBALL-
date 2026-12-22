@@ -70,7 +70,7 @@ export function TeamComparisonPage({ refreshToken }: TeamComparisonPageProps) {
 
   return (
     <div className="space-y-5">
-      <SectionHeading title="HEAD-TO-HEAD TEAM COMPARISON" />
+      <SectionHeading title="TEAM COMPARE" />
 
       <LeagueSelector value={league} onChange={setLeague} />
 

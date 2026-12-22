@@ -9,6 +9,7 @@ import { GlobalAnnouncementsBanner } from './components/GlobalAnnouncementsBanne
 import { GuestMigrationModal } from './components/GuestMigrationModal';
 import { Header } from './components/Header';
 import { HomeScreen } from './components/HomeScreen';
+import { KickoffReminderManager } from './components/KickoffReminderManager';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -19,6 +20,7 @@ import { useAppPublicConfig } from './context/AppPublicConfigContext';
 import { HOME_SECTIONS } from './data/homeSections';
 import { AccountPage } from './pages/AccountPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AppDownloadsSupportPage } from './pages/AppDownloadsSupportPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { BestAnalysedMatchesPage } from './pages/BestAnalysedMatchesPage';
 import { ContactPage } from './pages/ContactPage';
@@ -32,6 +34,7 @@ import { MatchStatisticsPage } from './pages/MatchStatisticsPage';
 import { ModelAccuracyDashboardPage } from './pages/ModelAccuracyDashboardPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { ReferralLeaderboardPage } from './pages/ReferralLeaderboardPage';
+import { RolloverChallengePage } from './pages/RolloverChallengePage';
 import { TicketBuilderPage } from './pages/TicketBuilderPage';
 import { TipsterLeaderboardPage } from './pages/TipsterLeaderboardPage';
 import { VipCheckoutPage } from './pages/VipCheckoutPage';
@@ -41,6 +44,7 @@ import type { FootballMatch, PageRoute, TipCategory } from './types/football';
 const EXTRA_TITLES: Partial<Record<PageRoute, string>> = {
   'best-matches': 'Best Analysed Matches',
   'ticket-builder': 'Acca & Treble Builder',
+  'rollover-challenge': 'Rollover Challenge',
   'match-center': 'Live Match Center',
   'model-dashboard': 'Model Accuracy & Stats',
   'live-tracker': 'Live Scores & Momentum',
@@ -51,6 +55,7 @@ const EXTRA_TITLES: Partial<Record<PageRoute, string>> = {
   assistant: 'Football Assistant',
   feedback: 'Comments & Feedback',
   privacy: 'Privacy & Data',
+  'app-support': 'App & Support',
   admin: 'Admin Dashboard',
 };
 
@@ -68,6 +73,7 @@ const VALID_APP_ROUTES = new Set<PageRoute>([
   'tycoons-vip',
   'best-matches',
   'ticket-builder',
+  'rollover-challenge',
   'match-center',
   'model-dashboard',
   'live-tracker',
@@ -78,6 +84,7 @@ const VALID_APP_ROUTES = new Set<PageRoute>([
   'assistant',
   'feedback',
   'privacy',
+  'app-support',
   'admin',
 ]);
 
@@ -431,6 +438,10 @@ export default function App() {
             />
           ) : null}
 
+          {!selectedMatch && route === 'rollover-challenge' ? (
+            <RolloverChallengePage />
+          ) : null}
+
           {!selectedMatch && route === 'model-dashboard' ? (
             <ModelAccuracyDashboardPage
               refreshToken={refreshToken}
@@ -490,6 +501,10 @@ export default function App() {
             <PrivacyPage onNavigate={handleNavigate} />
           ) : null}
 
+          {!selectedMatch && route === 'app-support' ? (
+            <AppDownloadsSupportPage onNavigate={handleNavigate} />
+          ) : null}
+
           {!selectedMatch && route === 'admin' ? (
             <AdminDashboardPage onNavigate={handleNavigate} />
           ) : null}
@@ -509,6 +524,15 @@ export default function App() {
         />
       ) : null}
       {!isBlockedByMaintenance ? <AppUpdateBanner /> : null}
+      {!isBlockedByMaintenance ? (
+        <KickoffReminderManager
+          onOpenMatchCenter={(target) => {
+            setSelectedMatch(null);
+            setMatchCenterTarget(target);
+            handleNavigate('match-center');
+          }}
+        />
+      ) : null}
       <OfflineIndicator />
     </div>
   );

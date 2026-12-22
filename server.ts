@@ -1141,7 +1141,7 @@ interface MatchPoissonModel {
 }
 
 function computeExactScoreMatrix(lambdaHome: number, lambdaAway: number): ExactScoreOptionServer[] {
-  const rho = -0.065;
+  const rho = -0.025;
   const cells: Array<{ score: string; p: number }> = [];
   let sumP = 0;
 
@@ -1175,6 +1175,68 @@ function computeExactScoreMatrix(lambdaHome: number, lambdaAway: number): ExactS
     .sort((x, y) => y.prob - x.prob)
     .slice(0, 5)
     .map(({ score, odd, probability }) => ({ score, odd, probability }));
+}
+
+function pickRealisticProjectedScore(
+  scoreMatrix: ExactScoreOptionServer[],
+  calHome: number,
+  calDraw: number,
+  calAway: number,
+  lambdaHome: number,
+  lambdaAway: number,
+  expectedGoals: number,
+): string {
+  const homeScores = scoreMatrix.filter((s) => {
+    const [h, a] = s.score.split('-').map(Number);
+    return h > a;
+  });
+  const awayScores = scoreMatrix.filter((s) => {
+    const [h, a] = s.score.split('-').map(Number);
+    return a > h;
+  });
+  const drawScores = scoreMatrix.filter((s) => {
+    const [h, a] = s.score.split('-').map(Number);
+    return h === a;
+  });
+
+  const edge = calHome - calAway;
+  const lambdaEdge = lambdaHome - lambdaAway;
+  const preferHigh = expectedGoals >= 2.65;
+
+  const pickBestSide = (list: ExactScoreOptionServer[], fallback: string): string => {
+    if (list.length === 0) return fallback;
+    if (preferHigh) {
+      const highScoring = list.find((s) => {
+        const [h, a] = s.score.split('-').map(Number);
+        return h + a >= 3;
+      });
+      if (highScoring) return highScoring.score;
+    }
+    if (expectedGoals <= 2.05) {
+      const lowScoring = list.find((s) => {
+        const [h, a] = s.score.split('-').map(Number);
+        return h + a <= 2;
+      });
+      if (lowScoring) return lowScoring.score;
+    }
+    return list[0].score;
+  };
+
+  if (edge >= 0.055 || lambdaEdge >= 0.18) {
+    return pickBestSide(homeScores, expectedGoals >= 2.5 ? '2-1' : '1-0');
+  }
+  if (edge <= -0.055 || lambdaEdge <= -0.18) {
+    return pickBestSide(awayScores, expectedGoals >= 2.5 ? '1-2' : '0-1');
+  }
+  if (calDraw >= 0.285 && Math.abs(edge) < 0.045) {
+    if (expectedGoals < 2.05) return '0-0';
+    if (expectedGoals > 2.95) return '2-2';
+    return drawScores[0]?.score ?? '1-1';
+  }
+  if (edge >= 0) {
+    return pickBestSide(homeScores, '2-1');
+  }
+  return pickBestSide(awayScores, '1-2');
 }
 
 function computeMatchPoissonModel(
@@ -1246,7 +1308,7 @@ function computeMatchPoissonModel(
     0.24 -
     (csvCal ? awayPpg * 0.75 + csvPpgBoostAway : awayPpg);
 
-  const rho = -0.065;
+  const rho = -0.025;
   let totalWeight = 0;
   let pHomeWin = 0;
   let pDraw = 0;
@@ -1359,7 +1421,6 @@ function computeMatchPoissonModel(
   }
 
   const scoreMatrix = computeExactScoreMatrix(lambdaHome, lambdaAway);
-  const projectedScore = scoreMatrix[0]?.score ?? '1-1';
 
   // Fast Multi-Model Ensemble Blend (Poisson 52% + Elo 28% + Form 20%)
   const homeElo = csvCal
@@ -1385,6 +1446,15 @@ function computeMatchPoissonModel(
   const calHome = ensHome / ensSum;
   const calDraw = ensDraw / ensSum;
   const calAway = ensAway / ensSum;
+  const projectedScore = pickRealisticProjectedScore(
+    scoreMatrix,
+    calHome,
+    calDraw,
+    calAway,
+    lambdaHome,
+    lambdaAway,
+    expectedGoals,
+  );
 
   const tvdPE = 0.5 * (Math.abs(pHomeWin - eloProbs.pHome) + Math.abs(pDraw - eloProbs.pDraw) + Math.abs(pAwayWin - eloProbs.pAway));
   const tvdPF = 0.5 * (Math.abs(pHomeWin - fHome) + Math.abs(pDraw - fDraw) + Math.abs(pAwayWin - fAway));
@@ -1893,48 +1963,49 @@ function computePredictionForCategory(
     }
 
     case 'fixed-draws-vip': {
-      // Fixed Draws VIP: prioritize realistic low-scoring Draws & Draw & Under 2.5.
-      // Strictly gate Draw & Both Score so it never floods 60%+ of fixtures.
-      if (m.expectedGoals <= 2.38 && m.pDrawAndUnder25 >= 0.16 && gap < 0.16) {
+      // Removed high-failure "Draw & Both Score" combos completely!
+      // Focus strictly on realistic low-scoring deadlocks & safer Double Chance fallbacks.
+      if (m.expectedGoals <= 2.4 && m.pDrawAndUnder25 >= 0.145 && gap < 0.18) {
         tip = 'TIP: Draw & Under 2.5';
-        odd = clampOdd(3.25, 3.85, (1 / Math.max(0.2, m.pDrawAndUnder25)) * 0.88);
+        odd = clampOdd(3.2, 3.85, (1 / Math.max(0.2, m.pDrawAndUnder25)) * 0.88);
         confidence = clampConfidence(50, 72, 42 + m.pDrawAndUnder25 * 95);
-      } else if (m.pDraw >= 0.295 && gap < 0.11) {
+      } else if (m.pDraw >= 0.285 && gap < 0.12) {
         tip = 'TIP: Draw';
         odd = clampOdd(2.95, 3.55, (1 / Math.max(0.24, m.pDraw)) * 0.92);
         confidence = clampConfidence(52, 74, 39 + m.pDraw * 85);
-      } else if (m.pDrawAndBts >= 0.16 && m.expectedGoals >= 2.85 && gap < 0.08) {
-        tip = 'TIP: Draw & Both Score';
-        odd = clampOdd(3.55, 4.2, (1 / Math.max(0.18, m.pDrawAndBts)) * 0.88);
-        confidence = clampConfidence(46, 66, 38 + m.pDraw * 58 + m.pBts * 12);
-      } else if (m.pDrawAndUnder25 >= m.pDrawAndBts && gap < 0.2) {
-        tip = 'TIP: Draw & Under 2.5';
-        odd = clampOdd(3.35, 3.95, (1 / Math.max(0.19, m.pDrawAndUnder25)) * 0.88);
-        confidence = clampConfidence(48, 70, 40 + m.pDrawAndUnder25 * 90);
+      } else if (gap < 0.1 && m.expectedGoals <= 2.35 && m.pHalfDrawFullDraw >= 0.13) {
+        tip = 'TIP: Half Draw / Full Draw';
+        odd = clampOdd(4.1, 5.2, (1 / Math.max(0.15, m.pHalfDrawFullDraw)) * 0.9);
+        confidence = clampConfidence(46, 66, 36 + m.pHalfDrawFullDraw * 120);
+      } else if (m.pHomeWin >= m.pAwayWin) {
+        const dcProb = Math.min(0.86, m.pHomeWin + m.pDraw);
+        tip = 'TIP: Home or Draw';
+        odd = clampOdd(1.22, 1.65, (1 / Math.max(0.5, dcProb)) * 0.93);
+        confidence = clampConfidence(62, 84, 44 + dcProb * 46);
       } else {
-        tip = 'TIP: Draw';
-        odd = clampOdd(3.05, 3.6, (1 / Math.max(0.22, m.pDraw)) * 0.92);
-        confidence = clampConfidence(48, 70, 40 + m.pDraw * 72);
+        const dcProb = Math.min(0.86, m.pAwayWin + m.pDraw);
+        tip = 'TIP: Away or Draw';
+        odd = clampOdd(1.25, 1.72, (1 / Math.max(0.48, dcProb)) * 0.93);
+        confidence = clampConfidence(60, 82, 42 + dcProb * 46);
       }
       break;
     }
 
     case 'fixed-cs-vip': {
-      // Avoid defaulting to 1-1 on clear favorites!
-      // Pick the highest-probability winning scoreline when one side clearly leads.
-      let chosen = m.scoreMatrix[0] ?? { score: '1-1', odd: '6.40', probability: 13 };
-      if (m.pHomeWin - m.pAwayWin >= 0.12) {
-        const homeWinScores = m.scoreMatrix.filter((s) => {
-          const [h, a] = s.score.split('-').map(Number);
-          return h > a;
-        });
-        if (homeWinScores.length > 0) chosen = homeWinScores[0];
-      } else if (m.pAwayWin - m.pHomeWin >= 0.12) {
-        const awayWinScores = m.scoreMatrix.filter((s) => {
-          const [h, a] = s.score.split('-').map(Number);
-          return a > h;
-        });
-        if (awayWinScores.length > 0) chosen = awayWinScores[0];
+      // Match the exact scoreline to the model's projected winner & xG
+      // instead of spamming Score 1-1 across most matches.
+      const preferred = m.scoreMatrix.find((s) => s.score === m.projectedScore);
+      let chosen = preferred ?? m.scoreMatrix[0] ?? { score: '2-1', odd: '7.20', probability: 11 };
+      if (!preferred && m.projectedScore) {
+        const fallbackOdd =
+          m.projectedScore === '0-0'
+            ? '7.50'
+            : m.projectedScore === '2-2'
+              ? '10.50'
+              : m.projectedScore === '2-1' || m.projectedScore === '1-2'
+                ? '7.60'
+                : '6.80';
+        chosen = { score: m.projectedScore, odd: fallbackOdd, probability: 10 };
       }
       tip = `TIP: Score ${chosen.score}`;
       odd = chosen.odd;
@@ -1991,47 +2062,56 @@ function computePredictionForCategory(
     }
 
     case 'tycoons-vip': {
-      // Tycoon's VIP: stop flooding 87% Draw & Both Score!
-      // Favor realistic high-odds Home/Away winning combos and non-1-1 favored scores.
-      let topFavScore = m.scoreMatrix[0] ?? { score: '2-1', odd: '7.20', probability: 11 };
-      if (m.pHomeWin - m.pAwayWin >= 0.12) {
-        const hs = m.scoreMatrix.filter((s) => {
-          const [h, a] = s.score.split('-').map(Number);
-          return h > a;
-        });
-        if (hs.length > 0) topFavScore = hs[0];
-      } else if (m.pAwayWin - m.pHomeWin >= 0.12) {
-        const as = m.scoreMatrix.filter((s) => {
-          const [h, a] = s.score.split('-').map(Number);
-          return a > h;
-        });
-        if (as.length > 0) topFavScore = as[0];
-      }
+      // Tycoon's VIP: completely removed high-failure "Draw & Both Score" and Score 1-1 spam!
+      // Focus on realistic winning combos and winning exact scorelines matching actual xG.
+      const nonDrawScores = m.scoreMatrix.filter((s) => {
+        const [h, a] = s.score.split('-').map(Number);
+        return h !== a;
+      });
+      const sideScores = nonDrawScores.filter((s) => {
+        const [h, a] = s.score.split('-').map(Number);
+        return m.pHomeWin >= m.pAwayWin ? h > a : a > h;
+      });
+      const topFavScore =
+        sideScores[0] ??
+        nonDrawScores[0] ?? { score: m.pHomeWin >= m.pAwayWin ? '2-1' : '1-2', odd: '7.20', probability: 11 };
 
       const tycoonCandidates: Array<{ tip: string; prob: number; score: number; odd: string }> = [
         {
           tip: 'TIP: Half Draw / Home & Over 1.5',
           prob: m.pHalfDrawHomeOver15,
-          score: m.pHomeWin >= m.pAwayWin ? m.pHalfDrawHomeOver15 * 1.25 : 0,
-          odd: clampOdd(4.8, 6.2, (1 / Math.max(0.14, m.pHalfDrawHomeOver15)) * 0.9),
+          score: m.pHomeWin >= m.pAwayWin ? m.pHalfDrawHomeOver15 * 1.32 : 0,
+          odd: clampOdd(4.6, 6.2, (1 / Math.max(0.14, m.pHalfDrawHomeOver15)) * 0.9),
         },
         {
           tip: 'TIP: Half Draw / Away & Over 1.5',
           prob: m.pHalfDrawAwayOver15,
-          score: m.pAwayWin > m.pHomeWin ? m.pHalfDrawAwayOver15 * 1.25 : 0,
-          odd: clampOdd(5.0, 6.6, (1 / Math.max(0.13, m.pHalfDrawAwayOver15)) * 0.9),
+          score: m.pAwayWin > m.pHomeWin ? m.pHalfDrawAwayOver15 * 1.32 : 0,
+          odd: clampOdd(4.9, 6.6, (1 / Math.max(0.13, m.pHalfDrawAwayOver15)) * 0.9),
         },
         {
           tip: 'TIP: Home & Both Score',
           prob: m.pHomeAndBts,
-          score: m.pHomeWin >= 0.44 && m.pBts >= 0.5 ? m.pHomeAndBts * 0.92 : 0,
-          odd: clampOdd(3.1, 4.4, (1 / Math.max(0.2, m.pHomeAndBts)) * 0.9),
+          score: m.pHomeWin >= 0.41 && m.pBts >= 0.48 ? m.pHomeAndBts * 1.05 : 0,
+          odd: clampOdd(3.05, 4.4, (1 / Math.max(0.2, m.pHomeAndBts)) * 0.9),
         },
         {
           tip: 'TIP: Away & Both Score',
           prob: m.pAwayAndBts,
-          score: m.pAwayWin >= 0.42 && m.pBts >= 0.5 ? m.pAwayAndBts * 0.92 : 0,
-          odd: clampOdd(3.3, 4.8, (1 / Math.max(0.18, m.pAwayAndBts)) * 0.9),
+          score: m.pAwayWin >= 0.39 && m.pBts >= 0.48 ? m.pAwayAndBts * 1.05 : 0,
+          odd: clampOdd(3.25, 4.8, (1 / Math.max(0.18, m.pAwayAndBts)) * 0.9),
+        },
+        {
+          tip: 'TIP: Home & Over 1.5',
+          prob: m.pHomeAndOver15,
+          score: m.pHomeWin >= 0.48 ? m.pHomeAndOver15 * 0.85 : 0,
+          odd: clampOdd(1.75, 2.55, (1 / Math.max(0.32, m.pHomeAndOver15)) * 0.92),
+        },
+        {
+          tip: 'TIP: Away & Over 1.5',
+          prob: m.pAwayAndOver15,
+          score: m.pAwayWin >= 0.45 ? m.pAwayAndOver15 * 0.85 : 0,
+          odd: clampOdd(1.9, 2.85, (1 / Math.max(0.3, m.pAwayAndOver15)) * 0.92),
         },
         {
           tip: `TIP: Score ${topFavScore.score}`,
@@ -2041,20 +2121,20 @@ function computePredictionForCategory(
         },
       ];
 
-      if (m.pDraw >= 0.285 && m.pBts >= 0.56 && gap < 0.08 && m.expectedGoals >= 2.75) {
-        tycoonCandidates.push({
-          tip: 'TIP: Draw & Both Score',
-          prob: m.pDrawAndBts,
-          score: m.pDrawAndBts * 1.1,
-          odd: clampOdd(4.6, 5.9, (1 / Math.max(0.14, m.pDrawAndBts)) * 0.88),
-        });
-      }
-      if (m.expectedGoals >= 2.95 && m.pHomeAndOver25 >= 0.34) {
+      if (m.expectedGoals >= 2.75 && m.pHomeAndOver25 >= 0.3) {
         tycoonCandidates.push({
           tip: 'TIP: Home & Over 2.5',
           prob: m.pHomeAndOver25,
-          score: m.pHomeAndOver25 * 0.95,
-          odd: clampOdd(2.85, 3.85, (1 / Math.max(0.22, m.pHomeAndOver25)) * 0.9),
+          score: m.pHomeAndOver25 * 1.02,
+          odd: clampOdd(2.75, 3.85, (1 / Math.max(0.22, m.pHomeAndOver25)) * 0.9),
+        });
+      }
+      if (m.expectedGoals >= 2.75 && m.pAwayAndOver25 >= 0.28) {
+        tycoonCandidates.push({
+          tip: 'TIP: Away & Over 2.5',
+          prob: m.pAwayAndOver25,
+          score: m.pAwayAndOver25 * 1.02,
+          odd: clampOdd(2.9, 4.1, (1 / Math.max(0.2, m.pAwayAndOver25)) * 0.9),
         });
       }
 
@@ -2062,7 +2142,7 @@ function computePredictionForCategory(
       const best = tycoonCandidates[0];
       tip = best.tip;
       odd = best.odd;
-      confidence = clampConfidence(36, 64, 30 + best.prob * 140);
+      confidence = clampConfidence(40, 68, 34 + best.prob * 130);
       break;
     }
 
@@ -6687,8 +6767,30 @@ function stripRawMarkdownSymbols(raw: string): string {
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false, watch: null },
+      server: { middlewareMode: true, hmr: false, ws: false, watch: null },
       appType: 'spa',
+    });
+    // Vite 8 @vite/client still invokes transport.connect() in middlewareMode
+    // even when hmr: false and ws: false are set, causing spurious WebSocket errors.
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (!result) return next();
+        const patched = result.code
+          .replace(
+            'transport.connect(createHMRHandler(handleMessage));',
+            '/* HMR WebSocket disabled in middleware mode */',
+          )
+          .replace(
+            'else throw new SendBeforeConnectError("send was called before connect");',
+            'else return;',
+          );
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        return res.send(patched);
+      } catch (err) {
+        return next(err);
+      }
     });
     app.use(vite.middlewares);
   } else {
