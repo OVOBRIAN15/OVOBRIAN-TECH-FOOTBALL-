@@ -10,6 +10,7 @@ import {
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import { useBetSlip } from '../context/BetSlipContext';
+import { useGoalAlerts } from '../context/GoalAlertContext';
 import { useTheme } from '../context/ThemeContext';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -42,6 +43,8 @@ export function Header({
     unreadNotifCount,
     openNotifDrawer,
   } = useAppPublicConfig();
+  const { unreadGoalCount } = useGoalAlerts();
+  const totalUnreadNotifs = unreadNotifCount + unreadGoalCount;
 
   const isGreen = !isHome && (variant === 'green' || variant === 'green-gold');
   const isGreenGold = !isHome && variant === 'green-gold';
@@ -98,8 +101,8 @@ export function Header({
           type="button"
           onClick={openNotifDrawer}
           aria-label={
-            unreadNotifCount > 0
-              ? `Notifications (${unreadNotifCount} unread)`
+            totalUnreadNotifs > 0
+              ? `Notifications (${totalUnreadNotifs} unread)`
               : 'Open notifications'
           }
           className={`relative min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-xl active:scale-95 transition-colors cursor-pointer shrink-0 ${
@@ -109,7 +112,7 @@ export function Header({
           }`}
         >
           <Bell className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2]" />
-          {unreadNotifCount > 0 ? (
+          {totalUnreadNotifs > 0 ? (
             <span
               className={`absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-extrabold flex items-center justify-center tabular-nums ${
                 isGreen
@@ -117,7 +120,7 @@ export function Header({
                   : 'bg-[#DDAA18] text-[#080808]'
               }`}
             >
-              {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+              {totalUnreadNotifs > 9 ? '9+' : totalUnreadNotifs}
             </span>
           ) : null}
         </button>

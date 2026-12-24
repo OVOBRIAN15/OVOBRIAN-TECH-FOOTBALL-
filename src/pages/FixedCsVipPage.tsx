@@ -22,7 +22,7 @@ import { TeamLogo } from '../components/TeamLogo';
 import { VipRecapTeaserCard } from '../components/VipRecapTeaserCard';
 import { VipWhatsAppCard } from '../components/VipWhatsAppCard';
 import { WhatsAppBroadcastBar } from '../components/WhatsAppBroadcastBar';
-import { SUPPORTED_LEAGUES } from '../config/appConfig';
+import { APP_CONFIG, SUPPORTED_LEAGUES } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import { useBetSlip } from '../context/BetSlipContext';
@@ -64,7 +64,7 @@ export function FixedCsVipPage({
 }: FixedCsVipPageProps) {
   const { isAdmin, vipStatus } = useAppAuth();
   const { siteContent, runtimeConfig } = useAppPublicConfig();
-  const isVipLocked = !isAdmin && !vipStatus?.vipGranted;
+  const isVipLocked = !APP_CONFIG.freeAccessMode && !isAdmin && !vipStatus?.vipGranted;
   const { items: slipItems, hasSelection, toggleSelection } = useBetSlip();
 
   const [tab, setTab] = useState<'all' | 'upcoming' | 'results'>('all');
@@ -279,23 +279,23 @@ export function FixedCsVipPage({
 
   return (
     <div
-      className={`min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)] bg-[#3FA33E] px-3 sm:px-6 pt-3 ${
+      className={`min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)] w-full max-w-full overflow-x-clip bg-[#3FA33E] px-3 sm:px-6 pt-3 ${
         siteContent.betSlipEnabled && slipItems.length > 0 ? 'pb-24' : 'pb-10'
       }`}
     >
-      <div className="max-w-3xl mx-auto space-y-4">
+      <div className="max-w-3xl w-full min-w-0 mx-auto space-y-4">
         <GlobalAnnouncementsBanner compact />
 
-        <div className="bg-[#268427] p-2 rounded-2xl space-y-2.5 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-1">
+        <div className="bg-[#268427] p-2 rounded-2xl space-y-2.5 shadow-sm w-full min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
+            <div className="flex items-center gap-1 flex-1 min-w-0 bg-black/15 p-1 rounded-xl">
               {(
                 [
                   { id: 'all', label: 'All Tips' },
                   { id: 'upcoming', label: 'Coming' },
                   {
                     id: 'results',
-                    label: totalResultsCount > 0 ? `CS Results (${totalResultsCount})` : 'CS Results',
+                    label: totalResultsCount > 0 ? `Results (${totalResultsCount})` : 'Results',
                   },
                 ] as const
               ).map((item) => {
@@ -305,7 +305,7 @@ export function FixedCsVipPage({
                     key={item.id}
                     type="button"
                     onClick={() => setTab(item.id)}
-                    className={`flex-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${
+                    className={`flex-1 min-w-0 min-h-[36px] px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold whitespace-nowrap truncate transition cursor-pointer ${
                       active
                         ? 'bg-white text-[#268427] shadow-xs'
                         : 'text-white/90 hover:bg-white/10'
@@ -321,14 +321,14 @@ export function FixedCsVipPage({
               type="button"
               onClick={() => loadData()}
               aria-label="Refresh exact score tips and results"
-              className="min-w-[40px] min-h-[40px] rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+              className="min-w-[40px] min-h-[40px] shrink-0 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
 
           {availableLeagueOptions.length > 1 ? (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 px-0.5">
+            <div className="flex items-center gap-1.5 w-full min-w-0 overflow-x-auto no-scrollbar pb-0.5 px-0.5">
               <button
                 type="button"
                 onClick={() => setLeagueFilter('all')}
@@ -395,7 +395,7 @@ export function FixedCsVipPage({
           </section>
         ) : (
           <>
-            <VipWhatsAppCard defaultTier="Fixed CS VIP" compact />
+            {!APP_CONFIG.freeAccessMode ? <VipWhatsAppCard defaultTier="Fixed CS VIP" compact /> : null}
 
             {!loading && !error && tipMatches.length > 0 ? (
               <WhatsAppBroadcastBar
@@ -796,12 +796,12 @@ export function FixedCsVipPage({
                         </div>
                       ) : null}
 
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <span className="inline-flex items-center justify-center text-center leading-tight bg-[#43A842] text-white font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full min-w-[100px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <span className="inline-flex items-center justify-center text-center leading-tight bg-[#43A842] text-white font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-full min-w-[96px] max-w-full">
                           {item.prediction?.tip || 'TIP: Score 2-1'}
                         </span>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 ml-auto">
                           {siteContent.betSlipEnabled && !isEnded ? (
                             <button
                               type="button"

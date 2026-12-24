@@ -328,7 +328,17 @@ export function TipsterLeaderboardPage() {
           {myRankInfo ? (
             <a
               href={`https://wa.me/?text=${encodeURIComponent(
-                `I'm ranked #${myRankInfo.rank} in the ${getPeriodLabel(battlePeriod)} on OVOBRIAN TECH FOOTBALL! (${myRankInfo.entry.wonPicks}/${myRankInfo.entry.settledPicks} Won · ${myRankInfo.entry.accuracyPct}% accuracy)`,
+                [
+                  '⚽ *OVOBRIAN TECH FOOTBALL*',
+                  `🏆 *${getPeriodLabel(battlePeriod).toUpperCase()}*`,
+                  '━━━━━━━━━━━━━━━━',
+                  '',
+                  `I'm ranked *#${myRankInfo.rank}* on the leaderboard!`,
+                  `✅ Record: *${myRankInfo.entry.wonPicks}/${myRankInfo.entry.settledPicks} Won* (*${myRankInfo.entry.accuracyPct}%* accuracy)`,
+                  '',
+                  '━━━━━━━━━━━━━━━━',
+                  `📲 Join the battle: ${window.location.origin}`,
+                ].join('\n'),
               )}`}
               target="_blank"
               rel="noopener noreferrer"

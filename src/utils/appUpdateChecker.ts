@@ -11,6 +11,7 @@ export interface ReleaseInfo {
   releaseUrl: string;
   sizeLabel: string | null;
   summary: string | null;
+  source?: 'server' | 'github';
   checkedAt: number;
 }
 
@@ -135,36 +136,93 @@ export async function fetchLatestGitHubRelease(options?: {
     if (cached) return cached;
   }
 
-  const res = await fetch(APP_CONFIG.latestReleaseApiUrl, {
-    headers: { Accept: 'application/vnd.github+json' },
-    signal: options?.signal,
-    cache: options?.bypassCache ? 'no-store' : 'default',
-  });
-  if (!res.ok) return null;
-
-  const data = (await res.json()) as GitHubReleaseResponse;
-  if (data.draft || data.prerelease) return null;
-
-  const version = extractSemver(data.name) ?? extractSemver(data.tag_name);
-  if (!version) return null;
-
-  const assets = Array.isArray(data.assets) ? data.assets : [];
-  const apkAsset =
-    assets.find(
-      (a) => a.name?.toLowerCase() === APP_CONFIG.apkAssetName.toLowerCase(),
-    ) ?? assets.find((a) => a.name?.toLowerCase().endsWith('.apk'));
-
-  const info: ReleaseInfo = {
-    version,
-    title: data.name?.trim() || `v${version}`,
-    downloadUrl:
-      apkAsset?.browser_download_url || APP_CONFIG.apkLatestDownloadUrl,
-    releaseUrl: data.html_url || APP_CONFIG.latestReleasePageUrl,
-    sizeLabel: formatBytes(apkAsset?.size),
-    summary: cleanReleaseSummary(data.body),
-    checkedAt: Date.now(),
+  const checkServerManifest = async (): Promise<ReleaseInfo | null> => {
+    try {
+      const res = await fetch('/api/app/version', {
+        signal: options?.signal,
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        available?: boolean;
+        version?: string;
+        title?: string;
+        downloadUrl?: string;
+        releaseUrl?: string;
+        sizeLabel?: string | null;
+        summary?: string | null;
+      };
+      if (!data?.available || !data.version || !data.downloadUrl) return null;
+      const version = extractSemver(data.version);
+      if (!version) return null;
+      return {
+        version,
+        title: data.title?.trim() || `v${version}`,
+        downloadUrl: data.downloadUrl,
+        releaseUrl: data.releaseUrl || data.downloadUrl,
+        sizeLabel: data.sizeLabel ?? null,
+        summary: data.summary ?? null,
+        source: 'server',
+        checkedAt: Date.now(),
+      };
+    } catch {
+      return null;
+    }
   };
 
-  saveCachedRelease(info);
-  return info;
+  const checkGitHub = async (): Promise<ReleaseInfo | null> => {
+    try {
+      const res = await fetch(APP_CONFIG.latestReleaseApiUrl, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: options?.signal,
+        cache: options?.bypassCache ? 'no-store' : 'default',
+      });
+      if (!res.ok) return null;
+
+      const data = (await res.json()) as GitHubReleaseResponse;
+      if (data.draft || data.prerelease) return null;
+
+      const version = extractSemver(data.name) ?? extractSemver(data.tag_name);
+      if (!version) return null;
+
+      const assets = Array.isArray(data.assets) ? data.assets : [];
+      const apkAsset =
+        assets.find(
+          (a) => a.name?.toLowerCase() === APP_CONFIG.apkAssetName.toLowerCase(),
+        ) ?? assets.find((a) => a.name?.toLowerCase().endsWith('.apk'));
+
+      return {
+        version,
+        title: data.name?.trim() || `v${version}`,
+        downloadUrl:
+          apkAsset?.browser_download_url || APP_CONFIG.apkLatestDownloadUrl,
+        releaseUrl: data.html_url || APP_CONFIG.latestReleasePageUrl,
+        sizeLabel: formatBytes(apkAsset?.size),
+        summary: cleanReleaseSummary(data.body),
+        source: 'github',
+        checkedAt: Date.now(),
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const [serverInfo, githubInfo] = await Promise.all([
+    checkServerManifest(),
+    checkGitHub(),
+  ]);
+
+  let chosen: ReleaseInfo | null = null;
+  if (serverInfo && githubInfo) {
+    chosen = isNewerVersion(serverInfo.version, githubInfo.version)
+      ? serverInfo
+      : githubInfo;
+  } else {
+    chosen = serverInfo ?? githubInfo;
+  }
+
+  if (chosen) {
+    saveCachedRelease(chosen);
+  }
+  return chosen;
 }

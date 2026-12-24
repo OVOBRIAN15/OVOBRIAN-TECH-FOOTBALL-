@@ -128,6 +128,9 @@ sw.addEventListener('push', (event: SwPushEvent) => {
     tag?: string;
     url?: string;
     actionRoute?: string;
+    kind?: string;
+    matchKey?: string;
+    eventId?: string;
   } = {};
 
   if (event.data) {
@@ -144,6 +147,12 @@ sw.addEventListener('push', (event: SwPushEvent) => {
     }
   }
 
+  const isGoalAlert =
+    payload.kind === 'goal' ||
+    payload.kind === 'own_goal' ||
+    payload.kind === 'penalty' ||
+    payload.kind === 'var_cancelled';
+
   const title = payload.title || 'OVOBRIAN TECH FOOTBALL — Daily Recap';
   const body =
     payload.body ||
@@ -151,19 +160,22 @@ sw.addEventListener('push', (event: SwPushEvent) => {
   const tag = payload.tag || `ovobrian-push-${new Date().toISOString().slice(0, 10)}`;
   const targetUrl = payload.url || '/';
 
-  event.waitUntil(
-    sw.registration.showNotification(title, {
-      body,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
-      tag,
-      renotify: true,
-      data: {
-        url: targetUrl,
-        actionRoute: payload.actionRoute || 'winning-history',
-      },
-    }),
-  );
+  const options: NotificationOptions & { renotify?: boolean; vibrate?: number[] } = {
+    body,
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
+    tag,
+    renotify: true,
+    ...(isGoalAlert ? { vibrate: [220, 100, 220] } : {}),
+    data: {
+      url: targetUrl,
+      actionRoute: payload.actionRoute || (isGoalAlert ? 'live-tracker' : 'winning-history'),
+      matchKey: payload.matchKey || '',
+      eventId: payload.eventId || '',
+    },
+  };
+
+  event.waitUntil(sw.registration.showNotification(title, options));
 });
 
 // Notification click handler — focuses an open window or opens the app

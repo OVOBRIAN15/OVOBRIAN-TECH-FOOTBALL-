@@ -34,17 +34,26 @@ export function AppUpdateBanner() {
     }
 
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      void fetchLatestGitHubRelease({ signal: controller.signal })
+    const runCheck = (bypassCache = false) => {
+      void fetchLatestGitHubRelease({ bypassCache, signal: controller.signal })
         .then(applyIfNewer)
         .catch(() => {
           // Silently ignore offline / rate-limit errors.
         });
-    }, 1800);
+    };
+
+    const timer = window.setTimeout(() => runCheck(false), 1800);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        runCheck(false);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
 
     return () => {
       active = false;
       window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
       controller.abort();
     };
   }, []);

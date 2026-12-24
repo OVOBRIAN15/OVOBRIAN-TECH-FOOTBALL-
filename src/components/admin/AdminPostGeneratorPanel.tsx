@@ -51,7 +51,13 @@ export function AdminPostGeneratorPanel() {
   }, [loadData]);
 
   const generatedPost = useMemo(() => {
-    const b = (s: string) => (platform === 'whatsapp' ? `*${s}*` : s);
+    const b = (s: string | number) => {
+      const clean = String(s).replace(/\*/g, '').trim();
+      if (!clean) return '';
+      return platform === 'whatsapp' ? `*${clean}*` : clean;
+    };
+    const it = (s: string) => (platform === 'whatsapp' ? `_${s}_` : s);
+    const divider = '━━━━━━━━━━━━━━━━';
     const todayStr = new Date().toLocaleDateString(undefined, {
       weekday: 'long',
       month: 'short',
@@ -69,46 +75,75 @@ export function AdminPostGeneratorPanel() {
         ? Math.round((wins.length / (wins.length + losses.length)) * 100)
         : 0;
 
-    const header = `${b(siteContent.brandName)}\n${todayStr}`;
+    const cleanTip = (tip?: string) => String(tip || '1X').replace(/^TIP:\s*/i, '').trim();
+    const teamLabel = (m: FootballMatch, side: 'home' | 'away') =>
+      (m[side].team.shortName || m[side].team.name || 'TBD').trim();
+
+    const header = `⚽ ${b(siteContent.brandName)}\n📅 ${todayStr}`;
     const footer = [
       '',
-      `VIP Upgrade: Open the app -> Upgrade & Checkout`,
-      `MTN MoMo: ${settings.mtnMomoNumber} (${settings.mtnAccountName})`,
-      `Airtel Money: ${settings.airtelMoneyNumber} (${settings.airtelAccountName})`,
-      settings.telegramHandle ? `Telegram: ${settings.telegramHandle}` : '',
+      divider,
+      `👑 ${b('UPGRADE TO ALL-ACCESS VIP')}`,
+      'Open the app → Upgrade & Checkout',
+      `📱 MTN MoMo: ${b(settings.mtnMomoNumber)} (${settings.mtnAccountName})`,
+      `📱 Airtel Money: ${b(settings.airtelMoneyNumber)} (${settings.airtelAccountName})`,
+      settings.telegramHandle ? `✈️ Telegram: ${settings.telegramHandle}` : '',
     ]
       .filter(Boolean)
       .join('\n');
 
     if (mode === 'daily-free') {
-      const lines =
+      const blocks =
         topUpcoming.length > 0
-          ? topUpcoming.map(
-              (m, i) =>
-                `${i + 1}. ${m.home.team.shortName || m.home.team.name} vs ${m.away.team.shortName || m.away.team.name} (${m.leagueName})\n   Pick: ${b(m.prediction?.tip || '1X')} @ ${m.prediction?.odd || '1.50'} (${Math.round(m.prediction?.confidence ?? 60)}%)`,
-            )
-          : ['No upcoming matches loaded right now. Check the app for fresh fixtures.'];
-
-      return `${header}\n${b("TODAY'S FREE TOP PICKS")}\n\n${lines.join('\n\n')}\n${footer}`;
-    }
-
-    if (mode === 'vip-recap') {
-      const winLines =
-        wins.slice(0, 5).length > 0
-          ? wins
-              .slice(0, 5)
-              .map(
-                (m) =>
-                  `- ${m.home.team.shortName || m.home.team.name} ${m.home.score}-${m.away.score} ${m.away.team.shortName || m.away.team.name}: ${m.prediction?.tip} @ ${m.prediction?.odd} [WON]`,
-              )
-          : ['- Recent settled matches will appear here once finished.'];
+          ? topUpcoming.map((m, i) => {
+              const dt = new Date(m.date);
+              const timeStr = Number.isNaN(dt.getTime())
+                ? ''
+                : dt.toLocaleTimeString(undefined, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  });
+              const fixture = `${teamLabel(m, 'home')} vs ${teamLabel(m, 'away')}`;
+              return [
+                `${b(`${i + 1}. ${fixture}`)}${timeStr ? `  •  ${timeStr}` : ''}`,
+                m.leagueName ? `🏆 ${m.leagueName}` : '',
+                `🎯 Pick: ${b(cleanTip(m.prediction?.tip))}  |  Odd: ${b(m.prediction?.odd || '1.50')}  |  ${Math.round(m.prediction?.confidence ?? 60)}%`,
+              ]
+                .filter(Boolean)
+                .join('\n');
+            })
+          : [it('No upcoming matches loaded right now. Check the app for fresh fixtures.')];
 
       return [
         header,
-        b('VERIFIED RESULTS RECAP'),
-        `Record: ${wins.length}W - ${losses.length}L (${winRate}% win rate)`,
+        `🔥 ${b("TODAY'S FREE TOP PICKS")}`,
+        divider,
         '',
-        ...winLines,
+        blocks.join('\n\n'),
+        footer,
+      ].join('\n');
+    }
+
+    if (mode === 'vip-recap') {
+      const winBlocks =
+        wins.slice(0, 5).length > 0
+          ? wins.slice(0, 5).map((m, i) => {
+              const fixture = `${teamLabel(m, 'home')} ${m.home.score} - ${m.away.score} ${teamLabel(m, 'away')}`;
+              return [
+                `✅ ${b(`${i + 1}. ${fixture}`)}`,
+                `🎯 Pick: ${b(cleanTip(m.prediction?.tip))}  |  Odd: ${b(m.prediction?.odd || '-')}  •  ${b('WOON')}`,
+              ].join('\n');
+            })
+          : [it('Recent settled matches will appear here once finished.')];
+
+      return [
+        header,
+        `🏆 ${b('VERIFIED RESULTS RECAP')}`,
+        `📊 Record: ${b(`${wins.length}W - ${losses.length}L`)} (${b(`${winRate}%`)} win rate)`,
+        divider,
+        '',
+        winBlocks.join('\n\n'),
         footer,
       ].join('\n');
     }
@@ -116,17 +151,19 @@ export function AdminPostGeneratorPanel() {
     if (mode === 'promo-checkout') {
       const cleanCode = promoCode.trim().toUpperCase();
       const promoLine = cleanCode
-        ? `\nUse promo code ${b(cleanCode)} for ${promoDiscount || '10'}% OFF your VIP pass!`
+        ? `\n🎁 Use promo code ${b(cleanCode)} for ${b(`${promoDiscount || '10'}% OFF`)} your VIP pass!`
         : '';
       return [
         header,
-        b('ALL-ACCESS VIP PASS — 6 ROOMS UNLOCKED'),
-        '10+ Sure Odds | Highstakers | Fixed Draws | Exact Score | HT/FT | Tycoons VIP',
+        `👑 ${b('ALL-ACCESS VIP PASS — 6 ROOMS UNLOCKED')}`,
+        divider,
+        '• 10+ Sure Odds\n• Highstakers VIP\n• Fixed Draws\n• Exact Score\n• HT/FT Fixed\n• Tycoons VIP',
         '',
-        `Daily: UGX ${Math.round(settings.vipDailyUgx).toLocaleString()}`,
-        `Weekly: UGX ${Math.round(settings.vipWeeklyUgx).toLocaleString()}`,
-        `Monthly: UGX ${Math.round(settings.vipMonthlyUgx).toLocaleString()}`,
-        `Lifetime: UGX ${Math.round(settings.vipLifetimeUgx).toLocaleString()}`,
+        `💰 ${b('VIP PASS PRICING')}`,
+        `• Daily (24h): ${b(`UGX ${Math.round(settings.vipDailyUgx).toLocaleString()}`)}`,
+        `• Weekly (7d): ${b(`UGX ${Math.round(settings.vipWeeklyUgx).toLocaleString()}`)}`,
+        `• Monthly (30d): ${b(`UGX ${Math.round(settings.vipMonthlyUgx).toLocaleString()}`)}`,
+        `• Lifetime (Forever): ${b(`UGX ${Math.round(settings.vipLifetimeUgx).toLocaleString()}`)}`,
         promoLine,
         footer,
       ]
@@ -135,23 +172,26 @@ export function AdminPostGeneratorPanel() {
     }
 
     // combo mode
-    const shortFree = topUpcoming.slice(0, 3).map(
-      (m, i) =>
-        `${i + 1}. ${m.home.team.shortName || m.home.team.name} vs ${m.away.team.shortName || m.away.team.name} — ${m.prediction?.tip} @ ${m.prediction?.odd}`,
-    );
-    const shortWins = wins.slice(0, 3).map(
-      (m) =>
-        `WON: ${m.home.team.shortName || m.home.team.name} ${m.home.score}-${m.away.score} ${m.away.team.shortName || m.away.team.name} (${m.prediction?.tip})`,
-    );
+    const shortFree = topUpcoming.slice(0, 3).map((m, i) => {
+      const fixture = `${teamLabel(m, 'home')} vs ${teamLabel(m, 'away')}`;
+      return `${b(`${i + 1}. ${fixture}`)}\n🎯 Pick: ${b(cleanTip(m.prediction?.tip))}  |  Odd: ${b(m.prediction?.odd || '-')}`;
+    });
+    const shortWins = wins.slice(0, 3).map((m) => {
+      const fixture = `${teamLabel(m, 'home')} ${m.home.score} - ${m.away.score} ${teamLabel(m, 'away')}`;
+      return `✅ ${b(fixture)}\n🎯 ${b(cleanTip(m.prediction?.tip))}  •  ${b('WOON')}`;
+    });
+
     return [
       header,
-      b('MATCHDAY UPDATE & TOP PICKS'),
+      `🔥 ${b('MATCHDAY UPDATE & TOP PICKS')}`,
       wins.length + losses.length > 0
-        ? `Recent Form: ${wins.length}W-${losses.length}L (${winRate}%)`
+        ? `📊 Recent Form: ${b(`${wins.length}W - ${losses.length}L`)} (${b(`${winRate}%`)})`
         : '',
-      '',
-      ...(shortWins.length > 0 ? [b('Recent Hits:'), ...shortWins, ''] : []),
-      ...(shortFree.length > 0 ? [b("Today's Best Free Picks:"), ...shortFree] : []),
+      divider,
+      ...(shortWins.length > 0 ? ['', `🏆 ${b('RECENT HITS')}`, shortWins.join('\n\n')] : []),
+      ...(shortFree.length > 0
+        ? ['', `🎯 ${b("TODAY'S BEST FREE PICKS")}`, shortFree.join('\n\n')]
+        : []),
       footer,
     ]
       .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Bot,
@@ -15,9 +15,11 @@ import {
   Shield,
   ShieldCheck,
   Trophy,
+  User,
   UserCircle2,
   X,
 } from 'lucide-react';
+import { APP_CONFIG } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -43,6 +45,23 @@ export function DrawerMenu({
   const { theme, themeMeta, setTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.photoURL]);
+
+  const userDisplayName =
+    (user?.displayName || '').trim() ||
+    user?.email?.split('@')[0] ||
+    'Football Member';
+
+  const userInitials = userDisplayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
   const {
     siteContent,
     homeCardConfigs,
@@ -63,10 +82,19 @@ export function DrawerMenu({
           cards.push({
             ...baseCard,
             title: ov.title || baseCard.title,
-            badge: ov.badge || baseCard.badge,
+            badge:
+              APP_CONFIG.freeAccessMode && (ov.badge || baseCard.badge) === 'VIP'
+                ? 'FREE'
+                : ov.badge || baseCard.badge,
           });
         } else {
-          cards.push(baseCard);
+          cards.push({
+            ...baseCard,
+            badge:
+              APP_CONFIG.freeAccessMode && baseCard.badge === 'VIP'
+                ? 'FREE'
+                : baseCard.badge,
+          });
         }
       }
       return { ...section, title: secTitle, cards };
@@ -89,7 +117,11 @@ export function DrawerMenu({
     {
       id: 'account',
       label: user ? t('accountSync') : 'Optional Sign In / Account',
-      badge: user ? (vipStatus?.vipGranted ? 'VIP' : 'SYNCED') : 'GUEST',
+      badge: user
+        ? !APP_CONFIG.freeAccessMode && vipStatus?.vipGranted
+          ? 'VIP'
+          : 'SYNCED'
+        : 'GUEST',
       icon: UserCircle2,
     },
     {
@@ -110,12 +142,16 @@ export function DrawerMenu({
       badge: '7-DAY',
       icon: Flame,
     },
-    {
-      id: 'vip-checkout',
-      label: t('upgradeCheckout'),
-      badge: 'VIP',
-      icon: Crown,
-    },
+    ...(!APP_CONFIG.freeAccessMode
+      ? [
+          {
+            id: 'vip-checkout' as PageRoute,
+            label: t('upgradeCheckout'),
+            badge: 'VIP',
+            icon: Crown,
+          },
+        ]
+      : []),
     {
       id: 'referral-leaderboard',
       label: t('referralLeaderboard'),
@@ -171,26 +207,59 @@ export function DrawerMenu({
       />
 
       <aside className="relative z-10 w-[82%] max-w-[320px] h-full bg-[#080808] border-r-[1.5px] border-[#DDAA18] flex flex-col shadow-2xl">
-        <div className="px-4 py-4 border-b border-[#292929] flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[#DDAA18] font-extrabold text-sm tracking-wider uppercase leading-tight">
+        <div className="px-4 py-3 border-b border-[#292929] flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <p className="text-[#DDAA18] font-extrabold text-sm tracking-wider uppercase leading-tight truncate">
               {siteContent.brandName}
             </p>
-            <p className="text-white/60 text-[11px] font-medium mt-0.5 truncate max-w-[200px]">
-              {user ? user.displayName || user.email : 'Guest Mode · Local Storage Active'}
-            </p>
+            {!user ? (
+              <p className="text-white/60 text-[11px] font-medium mt-0.5 truncate max-w-[200px]">
+                Guest Mode · Local Storage Active
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close navigation menu"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#DDAA18] hover:bg-[#292929] transition-colors cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#DDAA18] hover:bg-[#292929] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-6 h-6" />
           </button>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {user ? (
+            <button
+              type="button"
+              onClick={() => handleSelect('account')}
+              className="w-full flex flex-col items-center justify-center pt-1 pb-4 border-b border-[#292929] group cursor-pointer"
+              aria-label={`Open account for ${userDisplayName}`}
+            >
+              <div className="w-[74px] h-[74px] rounded-full border-2 border-[#DDAA18] ring-4 ring-[#DDAA18]/15 bg-[#1a1a1a] overflow-hidden flex items-center justify-center shadow-[0_6px_22px_rgba(221,170,24,0.24)] mb-2.5 group-hover:scale-105 transition-transform">
+                {user.photoURL && !avatarFailed ? (
+                  <img
+                    src={user.photoURL}
+                    alt={userDisplayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
+                    className="w-full h-full object-cover object-top"
+                  />
+                ) : userInitials ? (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#292929] to-[#111111] text-[#DDAA18] font-extrabold text-xl tracking-wide">
+                    {userInitials}
+                  </div>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[#292929] to-[#111111]">
+                    <User className="w-8 h-8 text-[#DDAA18]" />
+                  </div>
+                )}
+              </div>
+              <p className="text-white font-extrabold text-sm tracking-wide text-center leading-snug truncate max-w-full px-2 group-hover:text-[#DDAA18] transition-colors">
+                {userDisplayName}
+              </p>
+            </button>
+          ) : null}
           {!user ? (
             <div className="bg-[#161616] border border-[#DDAA18]/45 rounded-xl p-2.5 space-y-2">
               <GoogleSignInButton

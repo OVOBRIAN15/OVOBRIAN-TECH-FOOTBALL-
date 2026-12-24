@@ -13,6 +13,8 @@
     color: #ffffff;
     font-family: var(--font-sans);
     overscroll-behavior-y: contain;
+    overflow-x: clip;
+    max-width: 100%;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 

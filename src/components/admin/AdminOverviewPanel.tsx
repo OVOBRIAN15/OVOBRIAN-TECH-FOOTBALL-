@@ -466,6 +466,8 @@ export function AdminOverviewPanel({
               <p className="font-extrabold uppercase tracking-wider text-gray-700 text-[11px]">
                 By Pass Plan
               </p>
+              <div className="overflow-x-auto">
+              <div className="overflow-x-auto">
               <table className="w-full text-xs border-collapse border border-gray-200">
                 <thead>
                   <tr className="bg-gray-100 text-left">
@@ -493,6 +495,8 @@ export function AdminOverviewPanel({
                   ))}
                 </tbody>
               </table>
+              </div>
+              </div>
             </div>
 
             {report.recentApproved.length > 0 ? (

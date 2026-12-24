@@ -42,30 +42,30 @@ export function WhatsAppBroadcastBar({
   };
 
   return (
-    <div className="bg-[#080808] border border-[#25D366]/65 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-white">
-      <div className="min-w-0">
+    <div className="bg-[#080808] border border-[#25D366]/65 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-white w-full min-w-0 overflow-hidden">
+      <div className="flex-1 min-w-[180px]">
         <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#25D366]">
-          Admin · WhatsApp Channel / Broadcast
+          Admin · WhatsApp Broadcast
         </p>
-        <p className="text-[11px] text-white/75 truncate">
+        <p className="text-[11px] text-white/75 leading-snug">
           Share up to 8 picks from <span className="font-bold text-white">{title}</span> in one tap.
         </p>
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#292929] border border-white/20 text-white text-[11px] font-extrabold uppercase inline-flex items-center gap-1.5 cursor-pointer hover:border-[#25D366]"
+          className="flex-1 sm:flex-none justify-center min-h-[36px] px-3 py-1.5 rounded-xl bg-[#292929] border border-white/20 text-white text-[11px] font-extrabold uppercase inline-flex items-center gap-1.5 cursor-pointer hover:border-[#25D366] whitespace-nowrap"
         >
           {copied ? (
             <>
-              <Check className="w-3.5 h-3.5 text-[#25D366]" />
+              <Check className="w-3.5 h-3.5 text-[#25D366] shrink-0" />
               <span className="text-[#25D366]">Copied</span>
             </>
           ) : (
             <>
-              <Copy className="w-3.5 h-3.5" />
+              <Copy className="w-3.5 h-3.5 shrink-0" />
               <span>Copy Post</span>
             </>
           )}
@@ -75,9 +75,9 @@ export function WhatsAppBroadcastBar({
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#25D366] text-[#080808] text-[11px] font-extrabold uppercase inline-flex items-center gap-1.5 hover:brightness-110"
+          className="flex-1 sm:flex-none justify-center min-h-[36px] px-3 py-1.5 rounded-xl bg-[#25D366] text-[#080808] text-[11px] font-extrabold uppercase inline-flex items-center gap-1.5 hover:brightness-110 whitespace-nowrap"
         >
-          <MessageCircle className="w-3.5 h-3.5" />
+          <MessageCircle className="w-3.5 h-3.5 shrink-0" />
           <span>Open WhatsApp</span>
         </a>
       </div>

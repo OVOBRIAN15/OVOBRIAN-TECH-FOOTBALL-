@@ -139,17 +139,43 @@ function finalizeTicket(
 
 function buildShareText(ticket: BuiltTicket, stake: number): string {
   const potential = Math.round(stake * ticket.combinedOdds);
-  const lines = [
-    `OVOBRIAN TECH FOOTBALL — ${ticket.title.toUpperCase()}`,
-    `Combined Odds: ${ticket.combinedOdds.toFixed(2)} | Stake: UGX ${formatUgx(stake)}`,
-    `Est. Return: UGX ${formatUgx(potential)}`,
+  const divider = '━━━━━━━━━━━━━━━━';
+  const bold = (val: string | number) => {
+    const clean = String(val).replace(/\*/g, '').trim();
+    return clean ? `*${clean}*` : '';
+  };
+  const legBlocks = ticket.legs.map((l, i) => {
+    const fixture = `${l.selection.homeName} vs ${l.selection.awayName}`;
+    return [
+      bold(`${i + 1}. ${fixture}`),
+      l.match.leagueName ? `🏆 ${l.match.leagueName}` : '',
+      `🎯 Pick: ${bold(l.selection.tip)}  |  Odd: ${bold(l.selection.odd)}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  });
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : '';
+
+  return [
+    `⚽ ${bold('OVOBRIAN TECH FOOTBALL')}`,
+    `🎫 ${bold(ticket.title.toUpperCase())}`,
+    divider,
     '',
-    ...ticket.legs.map(
-      (l, i) =>
-        `${i + 1}. ${l.selection.homeName} vs ${l.selection.awayName} (${l.match.leagueName}) — ${l.selection.tip} @ ${l.selection.odd}`,
-    ),
-  ];
-  return lines.join('\n');
+    legBlocks.join('\n\n'),
+    '',
+    divider,
+    `📊 Total Games: ${bold(ticket.legs.length)}  |  Combined Odds: ${bold(`${ticket.combinedOdds.toFixed(2)}x`)}`,
+    `💰 Stake: ${bold(`UGX ${formatUgx(stake)}`)}`,
+    `🏆 Est. Return: ${bold(`UGX ${formatUgx(potential)}`)}`,
+    origin ? `📲 Open App: ${origin}` : '',
+  ]
+    .filter((line) => line !== undefined)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function TicketBuilderPage({

@@ -331,18 +331,42 @@ export function RolloverChallengePage() {
   };
 
   const handleShareProgress = () => {
-    const lines = [
-      `OVOBRIAN TECH FOOTBALL — ${challenge.totalDays}-Day Rollover Challenge`,
-      `Goal: ${formatUgx(challenge.startStakeUgx)} → ${formatUgx(challenge.targetUgx)}`,
-      `Current Bankroll: ${formatUgx(challenge.currentBankrollUgx)} (${stats.wonDays}W - ${stats.lostDays}L)`,
-      ...challenge.days
-        .filter((d) => d.matchLabel)
-        .map(
-          (d) =>
-            `Day ${d.day}: ${d.matchLabel} · ${d.tip} @${d.odd} [${d.status.toUpperCase()}]`,
-        ),
-    ];
-    const url = `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+    const divider = '━━━━━━━━━━━━━━━━';
+    const bold = (val: string | number) => {
+      const clean = String(val).replace(/\*/g, '').trim();
+      return clean ? `*${clean}*` : '';
+    };
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : '';
+
+    const dayBlocks = challenge.days
+      .filter((d) => d.matchLabel)
+      .map((d) => {
+        const statusIcon =
+          d.status === 'won' ? '✅' : d.status === 'lost' ? '❌' : '⏳';
+        return [
+          `${statusIcon} ${bold(`Day ${d.day}: ${d.matchLabel}`)}`,
+          `🎯 Pick: ${bold(d.tip)}  |  Odd: ${bold(d.odd)}  •  ${bold(d.status.toUpperCase())}`,
+        ].join('\n');
+      });
+
+    const text = [
+      `⚽ ${bold('OVOBRIAN TECH FOOTBALL')}`,
+      `🔥 ${bold(`${challenge.totalDays}-DAY ROLLOVER CHALLENGE`)}`,
+      `🎯 Goal: ${bold(formatUgx(challenge.startStakeUgx))} → ${bold(formatUgx(challenge.targetUgx))}`,
+      `💰 Bankroll: ${bold(formatUgx(challenge.currentBankrollUgx))}  (${bold(`${stats.wonDays}W - ${stats.lostDays}L`)})`,
+      divider,
+      ...(dayBlocks.length > 0 ? ['', dayBlocks.join('\n\n'), '', divider] : []),
+      origin ? `📲 Open App: ${origin}` : '',
+    ]
+      .filter((line) => line !== undefined)
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     const link = document.createElement('a');
     link.href = url;
     link.target = '_blank';

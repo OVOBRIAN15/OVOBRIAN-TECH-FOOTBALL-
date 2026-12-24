@@ -27,7 +27,7 @@ import { GoogleMarkIcon, GoogleSignInButton } from '../components/GoogleSignInBu
 import { SectionHeading } from '../components/SectionHeading';
 import { VipLiveCountdownTimer } from '../components/VipLiveCountdownTimer';
 import { VipWhatsAppCard } from '../components/VipWhatsAppCard';
-import { SUPPORTED_LEAGUES } from '../config/appConfig';
+import { APP_CONFIG, SUPPORTED_LEAGUES } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -225,7 +225,7 @@ export function AccountPage({ onNavigate }: AccountPageProps) {
           ) : null}
         </div>
 
-        {user && vipStatus?.vipGranted ? (
+        {!APP_CONFIG.freeAccessMode && user && vipStatus?.vipGranted ? (
           <div className="bg-[#080808] border border-[#DDAA18] rounded-xl px-3.5 py-3 space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-start gap-2.5 min-w-0">
@@ -256,7 +256,7 @@ export function AccountPage({ onNavigate }: AccountPageProps) {
 
             <VipLiveCountdownTimer variant="card" />
           </div>
-        ) : user && vipStatus?.isExpired ? (
+        ) : !APP_CONFIG.freeAccessMode && user && vipStatus?.isExpired ? (
           <div className="bg-[#080808] border border-amber-500/70 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 text-xs">
             <Crown className="w-4 h-4 text-amber-400 shrink-0" />
             <div>
@@ -300,10 +300,14 @@ export function AccountPage({ onNavigate }: AccountPageProps) {
               </span>
               <div className="min-w-0">
                 <h3 className="text-[#42B874] font-extrabold text-xs uppercase tracking-wider">
-                  Invite Friends · Earn Free VIP Days
+                  {APP_CONFIG.freeAccessMode
+                    ? 'Invite Friends to Join Free'
+                    : 'Invite Friends · Earn Free VIP Days'}
                 </h3>
                 <p className="text-[11px] text-white/75">
-                  Earn +{settings.referralBonusDays} bonus VIP day{settings.referralBonusDays === 1 ? '' : 's'} per friend, plus +3 extra days at 5 friends &amp; +7 extra days at 10!
+                  {APP_CONFIG.freeAccessMode
+                    ? 'Share your invite code so friends can jump straight into all free football tips and live tracking.'
+                    : `Earn +${settings.referralBonusDays} bonus VIP day${settings.referralBonusDays === 1 ? '' : 's'} per friend, plus +3 extra days at 5 friends & +7 extra days at 10!`}
                 </p>
               </div>
             </div>
@@ -338,7 +342,21 @@ export function AccountPage({ onNavigate }: AccountPageProps) {
               </button>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(
-                  `Join me on OVOBRIAN TECH FOOTBALL! Use my referral code ${vipStatus.referralCode} when upgrading to All-Access VIP: ${window.location.origin}/?ref=${vipStatus.referralCode}`,
+                  [
+                    '⚽ *OVOBRIAN TECH FOOTBALL*',
+                    APP_CONFIG.freeAccessMode
+                      ? '🔥 *JOIN ME FOR FREE FOOTBALL TIPS*'
+                      : '👑 *JOIN ME FOR DAILY TIPS & VIP PICKS*',
+                    '━━━━━━━━━━━━━━━━',
+                    '',
+                    APP_CONFIG.freeAccessMode
+                      ? 'Get daily football predictions, live scores, and correct score insights completely free.'
+                      : 'Get daily football predictions, live scores, and access to all 6 VIP rooms.',
+                    `🎁 Use my referral code: *${vipStatus.referralCode}*`,
+                    '',
+                    '━━━━━━━━━━━━━━━━',
+                    `📲 Join here: ${window.location.origin}/?ref=${vipStatus.referralCode}`,
+                  ].join('\n'),
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -553,7 +571,7 @@ export function AccountPage({ onNavigate }: AccountPageProps) {
         )}
       </div>
 
-      {!vipStatus?.vipGranted || showExtendVip ? (
+      {!APP_CONFIG.freeAccessMode && (!vipStatus?.vipGranted || showExtendVip) ? (
         <div className="space-y-3">
           <button
             type="button"

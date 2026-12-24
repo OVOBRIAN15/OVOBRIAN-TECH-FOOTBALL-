@@ -331,6 +331,42 @@ export function VipCheckoutPage({ onNavigate }: VipCheckoutPageProps) {
     }${screenshotRef ? `Screenshot Ref: ${screenshotRef}. ` : ''}Account: ${user?.email || 'Guest'}.`,
   );
 
+  if (APP_CONFIG.freeAccessMode) {
+    return (
+      <div className="space-y-4 max-w-2xl mx-auto">
+        <SectionHeading title="Free Access" />
+        <div className="bg-[#181818] border-2 border-[#DDAA18] rounded-2xl p-6 text-center space-y-3 shadow-md">
+          <div className="w-12 h-12 rounded-2xl bg-[#42B874] text-[#080808] flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-6 h-6" />
+          </div>
+          <h2 className="text-white font-extrabold text-lg">
+            Everything Is Free Right Now
+          </h2>
+          <p className="text-white/80 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
+            All prediction rooms, match analytics, correct scores, and daily tips on{' '}
+            <span className="text-[#DDAA18] font-bold">{APP_CONFIG.brandName}</span> are currently unlocked for everyone with no payment required.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('daily-free-tips')}
+              className="min-h-[42px] px-5 py-2 rounded-xl bg-[#DDAA18] text-[#080808] font-extrabold text-xs uppercase tracking-wider cursor-pointer hover:brightness-110"
+            >
+              Open Daily Tips
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="min-h-[42px] px-5 py-2 rounded-xl bg-[#292929] border border-white/15 text-white font-extrabold text-xs uppercase tracking-wider cursor-pointer hover:border-[#DDAA18]/60"
+            >
+              Back Home
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
       <SectionHeading title="Upgrade & Checkout" />

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Bell,
   BellOff,
+  BellRing,
   Check,
   Clock,
   Flame,
@@ -21,6 +22,7 @@ import { TeamLogo } from '../components/TeamLogo';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import { useBetSlip } from '../context/BetSlipContext';
+import { useGoalAlerts } from '../context/GoalAlertContext';
 import { fetchLiveTracker } from '../services/footballApi';
 import type {
   FootballMatch,
@@ -80,8 +82,20 @@ export function LiveTrackerPage({
   onOpenMatchCenter,
 }: LiveTrackerPageProps) {
   const { preferences } = useAppAuth();
-  const { siteContent } = useAppPublicConfig();
+  const { siteContent, openNotifDrawer } = useAppPublicConfig();
   const { hasSelection, toggleSelection } = useBetSlip();
+  const {
+    goalAlertsEnabled,
+    onlySelectedMatches,
+    followedMatchKeys,
+    followedTeams,
+    streamConnected,
+    unreadGoalCount,
+    setGoalAlertsEnabled,
+    setOnlySelectedMatches,
+    toggleFollowMatch,
+    isFollowingMatch,
+  } = useGoalAlerts();
 
   const favoriteTeamsLower = useMemo(
     () =>
@@ -295,6 +309,39 @@ export function LiveTrackerPage({
             ) : null}
             <button
               type="button"
+              onClick={() => setGoalAlertsEnabled(!goalAlertsEnabled)}
+              className={`min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase inline-flex items-center gap-1 border cursor-pointer transition ${
+                goalAlertsEnabled
+                  ? 'bg-[#43A842] border-[#43A842] text-white'
+                  : 'bg-[#080808] border-white/20 text-white/70'
+              }`}
+            >
+              {goalAlertsEnabled ? (
+                <BellRing className="w-3.5 h-3.5" />
+              ) : (
+                <BellOff className="w-3.5 h-3.5" />
+              )}
+              <span>Goal Alerts: {goalAlertsEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+
+            {goalAlertsEnabled ? (
+              <button
+                type="button"
+                onClick={() => setOnlySelectedMatches(!onlySelectedMatches)}
+                title="Only notify for followed matches and favourite teams"
+                className={`min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase inline-flex items-center gap-1 border cursor-pointer transition ${
+                  onlySelectedMatches
+                    ? 'bg-[#DDAA18] border-[#DDAA18] text-[#080808]'
+                    : 'bg-[#080808] border-[#DDAA18]/40 text-[#DDAA18]'
+                }`}
+              >
+                <Star className={`w-3.5 h-3.5 ${onlySelectedMatches ? 'fill-[#080808]' : ''}`} />
+                <span>{onlySelectedMatches ? 'Selected Only' : 'All / Favs'}</span>
+              </button>
+            ) : null}
+
+            <button
+              type="button"
               onClick={() => void toggleAlertsEnabled()}
               className={`min-h-[36px] px-2.5 py-1 rounded-xl text-[11px] font-extrabold uppercase inline-flex items-center gap-1 border cursor-pointer transition ${
                 alertsEnabled
@@ -303,7 +350,7 @@ export function LiveTrackerPage({
               }`}
             >
               {alertsEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
-              <span>Momentum Alerts: {alertsEnabled ? 'ON' : 'OFF'}</span>
+              <span>Momentum: {alertsEnabled ? 'ON' : 'OFF'}</span>
             </button>
 
             <button
@@ -376,15 +423,27 @@ export function LiveTrackerPage({
         </div>
 
         {payload?.updatedAt ? (
-          <div className="flex items-center justify-between text-[10px] text-white/55 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/55 px-1">
             <span>
               Last feed sync: {new Date(payload.updatedAt).toLocaleTimeString()}
             </span>
-            <span>
-              {liveCount > 0
-                ? `${liveCount} live match${liveCount === 1 ? '' : 'es'} across selected competitions`
-                : 'No live matches in play right now'}
-            </span>
+            <button
+              type="button"
+              onClick={openNotifDrawer}
+              className="inline-flex items-center gap-1.5 text-white/75 hover:text-[#DDAA18] cursor-pointer"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  streamConnected ? 'bg-[#6EE76D]' : 'bg-amber-400'
+                }`}
+              />
+              <span>
+                {streamConnected ? 'Goal alerts live' : 'Goal stream reconnecting'} ·{' '}
+                {followedMatchKeys.length} match{followedMatchKeys.length === 1 ? '' : 'es'},{' '}
+                {followedTeams.length} team{followedTeams.length === 1 ? '' : 's'}
+                {unreadGoalCount > 0 ? ` · ${unreadGoalCount} new` : ''}
+              </span>
+            </button>
           </div>
         ) : null}
       </div>
@@ -520,13 +579,45 @@ export function LiveTrackerPage({
                       )}
                     </div>
 
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase ${getTipStatusStyle(
-                        match.tipLiveStatus,
-                      )}`}
-                    >
-                      {match.tipLiveStatusLabel}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                      {match.status.state !== 'post' ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleFollowMatch(match.leagueCode, match.id)}
+                          aria-pressed={isFollowingMatch(match.leagueCode, match.id)}
+                          title={
+                            isFollowingMatch(match.leagueCode, match.id)
+                              ? 'Following instant goal alerts for this match'
+                              : 'Follow instant goal alerts for this match'
+                          }
+                          className={`min-h-[26px] px-2 py-0.5 rounded-full border text-[10px] font-extrabold uppercase inline-flex items-center gap-1 cursor-pointer transition ${
+                            isFollowingMatch(match.leagueCode, match.id)
+                              ? 'bg-[#DDAA18] border-[#DDAA18] text-[#080808]'
+                              : 'bg-[#080808] border-[#DDAA18]/50 text-[#DDAA18] hover:border-[#DDAA18]'
+                          }`}
+                        >
+                          {isFollowingMatch(match.leagueCode, match.id) ? (
+                            <>
+                              <BellRing className="w-3 h-3" />
+                              <span>Following</span>
+                            </>
+                          ) : (
+                            <>
+                              <Bell className="w-3 h-3" />
+                              <span>Follow</span>
+                            </>
+                          )}
+                        </button>
+                      ) : null}
+
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase ${getTipStatusStyle(
+                          match.tipLiveStatus,
+                        )}`}
+                      >
+                        {match.tipLiveStatusLabel}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Teams & Scoreboard */}

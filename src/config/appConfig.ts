@@ -8,6 +8,7 @@ export interface LeagueOption {
 export const APP_CONFIG = {
   brandName: 'OVOBRIAN TECH FOOTBALL',
   homeHeaderTitle: 'WELCOME',
+  freeAccessMode: true,
   telegramUrl:
     (import.meta.env.VITE_TELEGRAM_URL as string | undefined)?.trim() ||
     'https://t.me/ovobriantechfootball',

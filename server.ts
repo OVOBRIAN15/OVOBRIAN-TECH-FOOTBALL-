@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as webpush from 'web-push';
+import { mountGoalAlertEngine } from './server/goalAlertEngine.ts';
 import { buildOfficialHighlightLinks, getLegalBroadcastersForLeague } from './server/matchCenterData.ts';
 import { annotateOddsMovementForMatches } from './server/oddsMovementTracker.ts';
 import { buildBacktestPerformanceSummary } from './server/prediction/backtestEngine.ts';
@@ -1168,12 +1169,11 @@ function computeExactScoreMatrix(lambdaHome: number, lambdaAway: number): ExactS
       return {
         score: c.score,
         prob: normP,
-        odd: clampOdd(5.4, 15.0, (1 / Math.max(0.055, normP)) * 0.92),
-        probability: Math.max(4, Math.min(28, Math.round(normP * 100))),
+        odd: clampOdd(5.4, 29.0, (1 / Math.max(0.025, normP)) * 0.92),
+        probability: Math.max(1, Math.min(28, Math.round(normP * 100))),
       };
     })
     .sort((x, y) => y.prob - x.prob)
-    .slice(0, 5)
     .map(({ score, odd, probability }) => ({ score, odd, probability }));
 }
 
@@ -1186,57 +1186,75 @@ function pickRealisticProjectedScore(
   lambdaAway: number,
   expectedGoals: number,
 ): string {
+  const targetH = Math.min(4, Math.max(0, Math.round(lambdaHome)));
+  const targetA = Math.min(4, Math.max(0, Math.round(lambdaAway)));
+
+  const parseScore = (s: string): [number, number] => {
+    const [h, a] = s.split('-').map(Number);
+    return [Number.isFinite(h) ? h : 0, Number.isFinite(a) ? a : 0];
+  };
+
+  // Match each fixture's true expected goals (lambdaHome, lambdaAway) across the full
+  // 0-4 x 0-4 matrix instead of defaulting to Poisson's floor(lambda) mode (1-0 / 0-1).
+  const pickNearestExpected = (
+    candidates: ExactScoreOptionServer[],
+    fallback: string,
+  ): string => {
+    if (candidates.length === 0) return fallback;
+    let best = candidates[0];
+    let bestRank = -Infinity;
+    for (const c of candidates) {
+      const [h, a] = parseScore(c.score);
+      const distSq = Math.pow(h - lambdaHome, 2) + Math.pow(a - lambdaAway, 2);
+      const totalGap = Math.abs(h + a - expectedGoals);
+      const probWeight = Math.max(0.01, c.probability / 100);
+      const exactAnchorBonus = h === targetH && a === targetA ? 0.35 : 0;
+      const rank =
+        -distSq * 1.15 - totalGap * 0.45 + Math.log(probWeight) * 0.18 + exactAnchorBonus;
+      if (rank > bestRank) {
+        bestRank = rank;
+        best = c;
+      }
+    }
+    return best.score;
+  };
+
   const homeScores = scoreMatrix.filter((s) => {
-    const [h, a] = s.score.split('-').map(Number);
+    const [h, a] = parseScore(s.score);
     return h > a;
   });
   const awayScores = scoreMatrix.filter((s) => {
-    const [h, a] = s.score.split('-').map(Number);
+    const [h, a] = parseScore(s.score);
     return a > h;
   });
   const drawScores = scoreMatrix.filter((s) => {
-    const [h, a] = s.score.split('-').map(Number);
+    const [h, a] = parseScore(s.score);
     return h === a;
   });
 
   const edge = calHome - calAway;
   const lambdaEdge = lambdaHome - lambdaAway;
-  const preferHigh = expectedGoals >= 2.65;
 
-  const pickBestSide = (list: ExactScoreOptionServer[], fallback: string): string => {
-    if (list.length === 0) return fallback;
-    if (preferHigh) {
-      const highScoring = list.find((s) => {
-        const [h, a] = s.score.split('-').map(Number);
-        return h + a >= 3;
-      });
-      if (highScoring) return highScoring.score;
-    }
-    if (expectedGoals <= 2.05) {
-      const lowScoring = list.find((s) => {
-        const [h, a] = s.score.split('-').map(Number);
-        return h + a <= 2;
-      });
-      if (lowScoring) return lowScoring.score;
-    }
-    return list[0].score;
-  };
-
-  if (edge >= 0.055 || lambdaEdge >= 0.18) {
-    return pickBestSide(homeScores, expectedGoals >= 2.5 ? '2-1' : '1-0');
+  if (edge >= 0.055 || lambdaEdge >= 0.22) {
+    const fbH = Math.max(1, targetH);
+    const fbA = Math.min(fbH - 1, targetA);
+    return pickNearestExpected(homeScores, `${fbH}-${Math.max(0, fbA)}`);
   }
-  if (edge <= -0.055 || lambdaEdge <= -0.18) {
-    return pickBestSide(awayScores, expectedGoals >= 2.5 ? '1-2' : '0-1');
+  if (edge <= -0.055 || lambdaEdge <= -0.22) {
+    const fbA = Math.max(1, targetA);
+    const fbH = Math.min(fbA - 1, targetH);
+    return pickNearestExpected(awayScores, `${Math.max(0, fbH)}-${fbA}`);
   }
-  if (calDraw >= 0.285 && Math.abs(edge) < 0.045) {
-    if (expectedGoals < 2.05) return '0-0';
-    if (expectedGoals > 2.95) return '2-2';
-    return drawScores[0]?.score ?? '1-1';
+  if (Math.abs(lambdaEdge) <= 0.22 && calDraw >= 0.24) {
+    const clampedDraw = Math.min(4, Math.max(0, Math.round(expectedGoals / 2)));
+    const exactDraw = drawScores.find((s) => s.score === `${clampedDraw}-${clampedDraw}`);
+    if (exactDraw) return exactDraw.score;
+    return pickNearestExpected(drawScores, `${clampedDraw}-${clampedDraw}`);
   }
-  if (edge >= 0) {
-    return pickBestSide(homeScores, '2-1');
+  if (lambdaEdge >= 0) {
+    return pickNearestExpected(homeScores, '2-1');
   }
-  return pickBestSide(awayScores, '1-2');
+  return pickNearestExpected(awayScores, '1-2');
 }
 
 function computeMatchPoissonModel(
@@ -1298,8 +1316,8 @@ function computeMatchPoissonModel(
     blendedLambdaAway = rawLambdaAway * 0.74 + csvExpAway * 0.26;
   }
 
-  const lambdaHome = Math.min(3.35, Math.max(0.45, blendedLambdaHome));
-  const lambdaAway = Math.min(3.05, Math.max(0.38, blendedLambdaAway));
+  const lambdaHome = Math.min(3.85, Math.max(0.35, blendedLambdaHome));
+  const lambdaAway = Math.min(3.45, Math.max(0.3, blendedLambdaAway));
   const expectedGoals = Number((lambdaHome + lambdaAway).toFixed(2));
   const csvPpgBoostHome = csvCal ? csvCal.homeTeamStats.ppg * 0.25 : 0;
   const csvPpgBoostAway = csvCal ? csvCal.awayTeamStats.ppg * 0.25 : 0;
@@ -2822,6 +2840,37 @@ async function startServer() {
       hasWelcomeImage,
       welcomeImageVersion,
       updatedAt: adminRuntimeConfig.updatedAt,
+    });
+  });
+
+  app.get('/api/app/version', (_req, res) => {
+    const releaseFile = path.join(TRACKED_DIR, 'app-release.json');
+    let fileCfg: Record<string, unknown> = {};
+    try {
+      if (fs.existsSync(releaseFile)) {
+        fileCfg = JSON.parse(fs.readFileSync(releaseFile, 'utf8')) || {};
+      }
+    } catch {
+      fileCfg = {};
+    }
+    const version = String(
+      process.env.LATEST_APK_VERSION || fileCfg.version || '',
+    ).trim();
+    const downloadUrl = String(
+      process.env.LATEST_APK_DOWNLOAD_URL || fileCfg.downloadUrl || '',
+    ).trim();
+    if (!version || !downloadUrl) {
+      return res.json({ available: false });
+    }
+    return res.json({
+      available: true,
+      version,
+      title: String(fileCfg.title || `OVOBRIAN TECH FOOTBALL v${version}`),
+      downloadUrl,
+      releaseUrl: String(fileCfg.releaseUrl || downloadUrl),
+      sizeLabel: fileCfg.sizeLabel ? String(fileCfg.sizeLabel) : null,
+      summary: fileCfg.summary ? String(fileCfg.summary) : null,
+      mandatory: Boolean(fileCfg.mandatory),
     });
   });
 
@@ -6292,6 +6341,18 @@ function stripRawMarkdownSymbols(raw: string): string {
     }
   });
 
+  const goalAlertEngine = mountGoalAlertEngine({
+    app,
+    dataDir: TRACKED_DIR,
+    adminApp,
+    leagueCodes: [...ALL_LEAGUE_CODES].filter((code) => ESPN_LEAGUE_CODES.has(code)),
+    leagueNames: LEAGUE_NAMES,
+    getDisabledLeagues: () => adminRuntimeConfig.disabledLeagues,
+    loadWebPushSubscriptions: loadPushSubscriptions,
+    saveWebPushSubscriptions: savePushSubscriptions,
+    webpushClient: webpush,
+  });
+
   app.post('/api/slips/settle', async (req, res) => {
     try {
       const legsRaw = Array.isArray(req.body?.legs) ? req.body.legs.slice(0, 25) : [];
@@ -6821,6 +6882,7 @@ function stripRawMarkdownSymbols(raw: string): string {
         console.error('Scheduled EAT daily performance notification check error:', err?.message);
       });
     }, 5 * 60_000).unref();
+    goalAlertEngine.start();
   });
 }
 

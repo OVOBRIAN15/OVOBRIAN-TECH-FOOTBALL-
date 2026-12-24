@@ -358,6 +358,7 @@ export function AppPublicConfigProvider({ children }: { children: ReactNode }) {
       const syncRes = await registerPushSubscription(sub.toJSON(), sendWelcome);
       setPushSubscribed(Boolean(syncRes.subscribed));
       setPushSubscriberCount(Number(syncRes.subscriberCount || subscriberCount));
+      window.dispatchEvent(new Event('ovobrian-push-changed'));
 
       // Also attempt optional Periodic Background Sync if browser supports it
       try {
@@ -447,6 +448,7 @@ export function AppPublicConfigProvider({ children }: { children: ReactNode }) {
         if (res) setPushSubscriberCount(res.subscriberCount);
       }
       setPushSubscribed(false);
+      window.dispatchEvent(new Event('ovobrian-push-changed'));
     } finally {
       setPushBusy(false);
     }

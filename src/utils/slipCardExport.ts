@@ -196,16 +196,39 @@ export function formatWinningPickWhatsAppText(
   categoryLabel: string,
 ): string {
   const won = match.prediction?.outcome === 'won';
-  const lines = [
-    `*OVOBRIAN TECH FOOTBALL*`,
-    `${categoryLabel} · ${match.leagueName}`,
-    `${match.home.team.shortName} ${match.home.score} - ${match.away.score} ${match.away.team.shortName} (FT)`,
-    match.prediction ? `Pick: ${match.prediction.tip} @ ${match.prediction.odd}` : '',
-    `Result: ${won ? 'WOON' : 'Missed'}`,
+  const divider = '━━━━━━━━━━━━━━━━';
+  const bold = (val: string | number) => {
+    const clean = String(val).replace(/\*/g, '').trim();
+    return clean ? `*${clean}*` : '';
+  };
+  const home = match.home.team.shortName || match.home.team.name;
+  const away = match.away.team.shortName || match.away.team.name;
+  const tip = (match.prediction?.tip || '').replace(/^TIP:\s*/i, '').trim();
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : '';
+
+  return [
+    `⚽ ${bold('OVOBRIAN TECH FOOTBALL')}`,
+    `🏆 ${bold(`${categoryLabel.toUpperCase()} RESULT`)}`,
+    match.leagueName ? `🌍 ${match.leagueName}` : '',
+    divider,
     '',
-    'Track daily tips & VIP passes on OVOBRIAN TECH FOOTBALL.',
-  ];
-  return lines.filter(Boolean).join('\n');
+    bold(`${home} ${match.home.score} - ${match.away.score} ${away} (FT)`),
+    match.prediction
+      ? `🎯 Pick: ${bold(tip)}  |  Odd: ${bold(match.prediction.odd)}`
+      : '',
+    `📌 Result: ${won ? '✅ *WOON*' : '❌ *Missed*'}`,
+    '',
+    divider,
+    '_Track daily tips & VIP passes on OVOBRIAN TECH FOOTBALL._',
+    origin ? `📲 Open App: ${origin}` : '',
+  ]
+    .filter((line) => line !== undefined)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function downloadWinningPickCardPng(
@@ -303,23 +326,47 @@ export function formatTierWinningSummaryText(params: {
   winRate: number;
   avgWinOdd: string;
 }): string {
-  const rows = params.matches.slice(0, 12).map((m) => {
+  const divider = '━━━━━━━━━━━━━━━━';
+  const bold = (val: string | number) => {
+    const clean = String(val).replace(/\*/g, '').trim();
+    return clean ? `*${clean}*` : '';
+  };
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : '';
+
+  const rows = params.matches.slice(0, 12).map((m, idx) => {
     const won = m.prediction?.outcome === 'won';
     const icon = won ? '✅' : '❌';
-    const score = `${m.home.score}-${m.away.score}`;
-    const tip = (m.prediction?.tip || '').replace(/^TIP:\s*/i, '');
-    const odd = m.prediction?.odd ? ` @${m.prediction.odd}` : '';
-    return `${icon} ${m.home.team.shortName} ${score} ${m.away.team.shortName} — ${tip}${odd}`;
+    const statusWord = won ? bold('WOON') : bold('Missed');
+    const home = m.home.team.shortName || m.home.team.name;
+    const away = m.away.team.shortName || m.away.team.name;
+    const score = `${m.home.score} - ${m.away.score}`;
+    const tip = (m.prediction?.tip || '').replace(/^TIP:\s*/i, '').trim();
+    const odd = m.prediction?.odd ? `  |  Odd: ${bold(m.prediction.odd)}` : '';
+    return [
+      `${icon} ${bold(`${idx + 1}. ${home} ${score} ${away}`)}`,
+      `🎯 ${bold(tip)}${odd}  •  ${statusWord}`,
+    ].join('\n');
   });
+
   return [
-    `*OVOBRIAN TECH FOOTBALL*`,
-    `🏆 *${params.tierLabel.toUpperCase()} — RESULTS*`,
-    `Record: ${params.wonCount} WOON / ${params.lostCount} Missed (${params.winRate}% Win Rate · Avg Odd ${params.avgWinOdd})`,
+    `⚽ ${bold('OVOBRIAN TECH FOOTBALL')}`,
+    `🏆 ${bold(`${params.tierLabel.toUpperCase()} — VERIFIED RESULTS`)}`,
+    `📊 Record: ${bold(`${params.wonCount} WOON / ${params.lostCount} Missed`)} (${bold(`${params.winRate}%`)} • Avg Odd ${bold(params.avgWinOdd)})`,
+    divider,
     '',
-    ...rows,
+    rows.join('\n\n'),
     '',
-    'Track live tips & join on OVOBRIAN TECH FOOTBALL.',
-  ].join('\n');
+    divider,
+    '_Track live tips & join on OVOBRIAN TECH FOOTBALL._',
+    origin ? `📲 Open App: ${origin}` : '',
+  ]
+    .filter((line) => line !== undefined)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function downloadTierWinningPosterPng(params: {

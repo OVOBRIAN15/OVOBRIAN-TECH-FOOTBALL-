@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Clock, Crown, X } from 'lucide-react';
+import { APP_CONFIG } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
 import {
   computeVipRemainingText,
@@ -15,6 +16,7 @@ export function VipRenewalBanner({ onRenew, compact = false }: VipRenewalBannerP
   const { user, isAdmin, vipStatus } = useAppAuth();
   const [dismissedForExpiry, setDismissedForExpiry] = useState<string | null>(null);
 
+  if (APP_CONFIG.freeAccessMode) return null;
   if (!user || isAdmin || !vipStatus?.vipGranted) return null;
   if (!isVipExpiringWithinHours(vipStatus.vipGranted, vipStatus.vipExpiresAtIso, 24)) {
     return null;

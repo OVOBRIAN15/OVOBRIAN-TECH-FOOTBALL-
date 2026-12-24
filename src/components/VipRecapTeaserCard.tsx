@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Crown, Download, Flame, Send, Trophy } from 'lucide-react';
+import { Check, Copy, Crown, Download, Flame, Send, Share2, Trophy } from 'lucide-react';
+import { APP_CONFIG } from '../config/appConfig';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchFixtures } from '../services/footballApi';
 import type { FootballMatch } from '../types/football';
@@ -7,6 +8,11 @@ import {
   downloadWinningPickCardPng,
   formatWinningPickWhatsAppText,
 } from '../utils/slipCardExport';
+import {
+  generateSingleWinStatusCard,
+  type StatusCardBundle,
+} from '../utils/statusShareCards';
+import { StatusShareCardModal } from './StatusShareCardModal';
 import { TeamLogo } from './TeamLogo';
 
 interface VipRecapTeaserCardProps {
@@ -38,6 +44,7 @@ export function VipRecapTeaserCard({
   const [settled, setSettled] = useState<FootballMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [shareCardBundle, setShareCardBundle] = useState<StatusCardBundle | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -174,6 +181,14 @@ export function VipRecapTeaserCard({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() => setShareCardBundle(generateSingleWinStatusCard(m, catLabel))}
+                  className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#25D366]/15 border border-[#25D366]/55 text-[#25D366] text-[10px] font-extrabold uppercase inline-flex items-center gap-1 cursor-pointer hover:bg-[#25D366]/25"
+                >
+                  <Share2 className="w-3 h-3" />
+                  Status
+                </button>
+                <button
+                  type="button"
                   onClick={() => downloadWinningPickCardPng(m, catLabel)}
                   className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#292929] border border-[#DDAA18]/50 text-[#DDAA18] text-[10px] font-extrabold uppercase inline-flex items-center gap-1 cursor-pointer hover:bg-[#333333]"
                 >
@@ -208,7 +223,7 @@ export function VipRecapTeaserCard({
         })}
       </div>
 
-      {onUpgradeClick ? (
+      {!APP_CONFIG.freeAccessMode && onUpgradeClick ? (
         <button
           type="button"
           onClick={onUpgradeClick}
@@ -218,6 +233,10 @@ export function VipRecapTeaserCard({
           {t('upgradeToVip')}
         </button>
       ) : null}
+      <StatusShareCardModal
+        bundle={shareCardBundle}
+        onClose={() => setShareCardBundle(null)}
+      />
     </section>
   );
 }

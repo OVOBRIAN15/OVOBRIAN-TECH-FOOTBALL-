@@ -15,6 +15,7 @@ import {
   Plus,
   Radio,
   RefreshCw,
+  Share2,
   ShieldCheck,
   Star,
   TrendingUp,
@@ -24,11 +25,12 @@ import {
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { CountryFlag } from '../components/CountryFlag';
 import { GlobalAnnouncementsBanner } from '../components/GlobalAnnouncementsBanner';
+import { StatusShareCardModal } from '../components/StatusShareCardModal';
 import { TeamLogo } from '../components/TeamLogo';
 import { VipRecapTeaserCard } from '../components/VipRecapTeaserCard';
 import { VipWhatsAppCard } from '../components/VipWhatsAppCard';
 import { WhatsAppBroadcastBar } from '../components/WhatsAppBroadcastBar';
-import { SUPPORTED_LEAGUES } from '../config/appConfig';
+import { APP_CONFIG, SUPPORTED_LEAGUES } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import { useBetSlip } from '../context/BetSlipContext';
@@ -40,6 +42,10 @@ import {
   reminderKeyOf,
   toggleKickoffReminder,
 } from '../utils/kickoffReminders';
+import {
+  generateDailyBestPicksStatusCard,
+  type StatusCardBundle,
+} from '../utils/statusShareCards';
 import type { FootballMatch, TipCategory } from '../types/football';
 
 interface DailyFreeTipsPageProps {
@@ -215,7 +221,7 @@ export function DailyFreeTipsPage({
   const { siteContent, runtimeConfig } = useAppPublicConfig();
   const { t } = useLanguage();
   const isVipRoom = category !== 'daily-free-tips';
-  const isVipLocked = isVipRoom && !isAdmin && !vipStatus?.vipGranted;
+  const isVipLocked = !APP_CONFIG.freeAccessMode && isVipRoom && !isAdmin && !vipStatus?.vipGranted;
   const {
     items: slipItems,
     hasSelection,
@@ -230,6 +236,7 @@ export function DailyFreeTipsPage({
   const [leagueFilter, setLeagueFilter] = useState<string>('all');
   const [loading, setLoading] = useState(!isVipLocked);
   const [error, setError] = useState<string | null>(null);
+  const [shareCardBundle, setShareCardBundle] = useState<StatusCardBundle | null>(null);
 
   const loadTips = useCallback(
     (signal?: AbortSignal) => {
@@ -413,16 +420,16 @@ export function DailyFreeTipsPage({
 
   return (
     <div
-      className={`min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)] bg-[#3FA33E] px-3 sm:px-6 pt-3 ${
+      className={`min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)] w-full max-w-full overflow-x-clip bg-[#3FA33E] px-3 sm:px-6 pt-3 ${
         siteContent.betSlipEnabled && slipItems.length > 0 ? 'pb-28 md:pb-24' : 'pb-24 md:pb-12'
       }`}
     >
-      <div className="max-w-5xl mx-auto space-y-4">
+      <div className="max-w-5xl w-full min-w-0 mx-auto space-y-3.5">
         <GlobalAnnouncementsBanner compact />
 
-        <div className="bg-[#268427] p-2 rounded-2xl space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-1 min-w-[210px]">
+        <div className="bg-[#268427] p-2 sm:p-2.5 rounded-2xl space-y-2 w-full min-w-0 overflow-hidden">
+          <div className="flex items-center gap-1.5 w-full min-w-0">
+            <div className="flex items-center gap-1 flex-1 min-w-0 bg-black/15 p-1 rounded-xl">
               {(
                 [
                   { id: 'all', label: t('allMatches') },
@@ -436,7 +443,7 @@ export function DailyFreeTipsPage({
                     key={tab.id}
                     type="button"
                     onClick={() => setFilter(tab.id)}
-                    className={`flex-1 min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${
+                    className={`flex-1 min-w-0 min-h-[36px] px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold whitespace-nowrap truncate transition cursor-pointer ${
                       active
                         ? 'bg-white text-[#268427] shadow-xs'
                         : 'text-white/90 hover:bg-white/10'
@@ -448,15 +455,26 @@ export function DailyFreeTipsPage({
               })}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => loadTips()}
+              aria-label="Refresh tips"
+              className="min-w-[40px] min-h-[40px] shrink-0 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+
+          {(onOpenTicketBuilder || onOpenTipsters || onOpenLiveTracker || siteContent.betSlipEnabled) ? (
+            <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1.5 w-full min-w-0">
               {onOpenTicketBuilder ? (
                 <button
                   type="button"
                   onClick={onOpenTicketBuilder}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#080808] border border-[#DDAA18]/70 text-[#DDAA18] font-extrabold text-xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  className="min-w-0 min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-xl bg-[#080808] border border-[#DDAA18]/70 text-[#DDAA18] font-extrabold text-[10.5px] sm:text-xs inline-flex items-center justify-center gap-1 whitespace-nowrap truncate cursor-pointer"
                 >
-                  <Layers className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('tickets')}</span>
+                  <Layers className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
+                  <span className="truncate">{t('tickets')}</span>
                 </button>
               ) : null}
 
@@ -464,10 +482,10 @@ export function DailyFreeTipsPage({
                 <button
                   type="button"
                   onClick={onOpenTipsters}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#DDAA18] text-[#080808] font-extrabold text-xs inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  className="min-w-0 min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-xl bg-[#DDAA18] text-[#080808] font-extrabold text-[10.5px] sm:text-xs inline-flex items-center justify-center gap-1 whitespace-nowrap truncate cursor-pointer"
                 >
                   <Trophy className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('tipsters')}</span>
+                  <span className="truncate">{t('tipsters')}</span>
                 </button>
               ) : null}
 
@@ -475,10 +493,10 @@ export function DailyFreeTipsPage({
                 <button
                   type="button"
                   onClick={onOpenLiveTracker}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white font-extrabold text-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="min-w-0 min-h-[38px] px-1.5 sm:px-3 py-1.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white font-extrabold text-[10.5px] sm:text-xs inline-flex items-center justify-center gap-1 whitespace-nowrap truncate cursor-pointer"
                 >
                   <Radio className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('live')}</span>
+                  <span className="truncate">{t('live')}</span>
                 </button>
               ) : null}
 
@@ -486,34 +504,25 @@ export function DailyFreeTipsPage({
                 <button
                   type="button"
                   onClick={openSlip}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#080808] border border-[#DDAA18]/75 text-[#DDAA18] font-extrabold text-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer hover:brightness-110"
+                  className="min-w-0 min-h-[38px] px-1.5 sm:px-3.5 py-1.5 rounded-xl bg-[#080808] border border-[#DDAA18]/75 text-[#DDAA18] font-extrabold text-[10.5px] sm:text-xs inline-flex items-center justify-center gap-1 whitespace-nowrap truncate cursor-pointer hover:brightness-110"
                 >
                   <Layers className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    Smart Slip{slipItems.length > 0 ? ` (${slipItems.length})` : ''}
+                  <span className="truncate">
+                    Slip{slipItems.length > 0 ? ` (${slipItems.length})` : ''}
                   </span>
                 </button>
               ) : null}
-
-              <button
-                type="button"
-                onClick={() => loadTips()}
-                aria-label="Refresh tips"
-                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              </button>
             </div>
-          </div>
+          ) : null}
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex items-center gap-1.5 w-full min-w-0 overflow-x-auto no-scrollbar pb-0.5">
             {(
               [
                 { id: 'all', label: 'All Picks' },
                 { id: 'my-teams', label: `${t('myTeams')} (${myTeamsCount})`, star: true },
                 { id: 'value-drops', label: 'Value & Drops' },
-                { id: '1x2', label: '1X2 (Home / Draw / Away)' },
-                { id: 'draws', label: 'Draw Alerts (33%+)' },
+                { id: '1x2', label: '1X2' },
+                { id: 'draws', label: 'Draw Alerts' },
                 { id: 'goals', label: 'BTTS & O/U 2.5' },
               ] as const
             ).map((mTab) => {
@@ -523,7 +532,7 @@ export function DailyFreeTipsPage({
                   key={mTab.id}
                   type="button"
                   onClick={() => setMarketFilter(mTab.id)}
-                  className={`min-h-[36px] px-3 py-1 rounded-xl text-[11px] font-extrabold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition cursor-pointer ${
+                  className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-xl text-[11px] font-extrabold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition cursor-pointer ${
                     active
                       ? 'bg-[#DDAA18] text-[#080808]'
                       : 'bg-black/20 text-white/90 hover:bg-black/30'
@@ -540,65 +549,69 @@ export function DailyFreeTipsPage({
                 </button>
               );
             })}
-
-            {!isVipRoom ? (
-              <div className="ml-auto flex items-center gap-0.5 bg-black/30 p-0.5 rounded-xl shrink-0 border border-white/15">
-                <button
-                  type="button"
-                  onClick={() => setRiskMode('safe')}
-                  className={`min-h-[30px] px-2.5 rounded-lg text-[10px] font-extrabold uppercase whitespace-nowrap cursor-pointer transition ${
-                    riskMode === 'safe'
-                      ? 'bg-[#43A842] text-white'
-                      : 'text-white/80 hover:text-white'
-                  }`}
-                >
-                  Safe Pick
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRiskMode('value')}
-                  className={`min-h-[30px] px-2.5 rounded-lg text-[10px] font-extrabold uppercase whitespace-nowrap cursor-pointer transition ${
-                    riskMode === 'value'
-                      ? 'bg-[#FFA81D] text-[#080808]'
-                      : 'text-white/80 hover:text-white'
-                  }`}
-                >
-                  Higher Odd
-                </button>
-              </div>
-            ) : null}
           </div>
 
-          {availableLeagueOptions.length > 1 ? (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              <button
-                type="button"
-                onClick={() => setLeagueFilter('all')}
-                className={`min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
-                  leagueFilter === 'all'
-                    ? 'bg-[#FFA81D] text-white'
-                    : 'bg-white/15 text-white/90 hover:bg-white/25'
-                }`}
-              >
-                All Leagues
-              </button>
-              {availableLeagueOptions.map((lg) => {
-                const active = leagueFilter === lg.code;
-                return (
+          {(!isVipRoom || availableLeagueOptions.length > 1) ? (
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 w-full min-w-0">
+              {availableLeagueOptions.length > 1 ? (
+                <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto no-scrollbar pb-0.5">
                   <button
-                    key={lg.code}
                     type="button"
-                    onClick={() => setLeagueFilter(lg.code)}
-                    className={`min-h-[32px] px-3 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
-                      active
+                    onClick={() => setLeagueFilter('all')}
+                    className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                      leagueFilter === 'all'
                         ? 'bg-[#FFA81D] text-white'
                         : 'bg-white/15 text-white/90 hover:bg-white/25'
                     }`}
                   >
-                    {lg.shortName}
+                    All Leagues
                   </button>
-                );
-              })}
+                  {availableLeagueOptions.map((lg) => {
+                    const active = leagueFilter === lg.code;
+                    return (
+                      <button
+                        key={lg.code}
+                        type="button"
+                        onClick={() => setLeagueFilter(lg.code)}
+                        className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                          active
+                            ? 'bg-[#FFA81D] text-white'
+                            : 'bg-white/15 text-white/90 hover:bg-white/25'
+                        }`}
+                      >
+                        {lg.shortName}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {!isVipRoom ? (
+                <div className="flex items-center gap-0.5 bg-black/30 p-0.5 rounded-xl shrink-0 border border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => setRiskMode('safe')}
+                    className={`min-h-[28px] px-2.5 rounded-lg text-[10px] font-extrabold uppercase whitespace-nowrap cursor-pointer transition ${
+                      riskMode === 'safe'
+                        ? 'bg-[#43A842] text-white'
+                        : 'text-white/80 hover:text-white'
+                    }`}
+                  >
+                    Safe Pick
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRiskMode('value')}
+                    className={`min-h-[28px] px-2.5 rounded-lg text-[10px] font-extrabold uppercase whitespace-nowrap cursor-pointer transition ${
+                      riskMode === 'value'
+                        ? 'bg-[#FFA81D] text-[#080808]'
+                        : 'text-white/80 hover:text-white'
+                    }`}
+                  >
+                    Higher Odd
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -637,14 +650,41 @@ export function DailyFreeTipsPage({
           </section>
         ) : (
           <>
-            {isVipRoom ? <VipWhatsAppCard defaultTier={tagLabel} compact /> : null}
+            {!APP_CONFIG.freeAccessMode && isVipRoom ? <VipWhatsAppCard defaultTier={tagLabel} compact /> : null}
 
             {!loading && !error && filteredMatches.length > 0 ? (
-              <WhatsAppBroadcastBar
-                title={tagLabel}
-                matches={filteredMatches}
-                isVipRoom={isVipRoom}
-              />
+              <div className="space-y-2">
+                <WhatsAppBroadcastBar
+                  title={tagLabel}
+                  matches={filteredMatches}
+                  isVipRoom={isVipRoom}
+                />
+                <div className="flex items-center justify-between gap-2 bg-[#141414] border border-[#DDAA18]/45 rounded-2xl px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#DDAA18]">
+                      Daily Best Picks Card
+                    </p>
+                    <p className="text-[11px] text-white/70 truncate">
+                      Post top {Math.min(6, filteredMatches.length)} picks to WhatsApp Status or Telegram
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShareCardBundle(
+                        generateDailyBestPicksStatusCard({
+                          title: tagLabel,
+                          matches: filteredMatches,
+                        }),
+                      )
+                    }
+                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#25D366] text-[#080808] font-extrabold text-[11px] uppercase inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shrink-0 whitespace-nowrap"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Share Card</span>
+                  </button>
+                </div>
+              </div>
             ) : null}
 
         {!loading && !error && categoryMetrics.total > 0 ? (
@@ -739,11 +779,11 @@ export function DailyFreeTipsPage({
               key={group.date}
               className="bg-[#268427] rounded-2xl p-3 sm:p-4 space-y-3 shadow-sm"
             >
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-white font-extrabold text-base sm:text-lg tracking-wide tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <span className="text-white font-extrabold text-sm sm:text-lg tracking-wide tabular-nums">
                   {group.date}
                 </span>
-                <span className="text-[#FFE29A] font-extrabold text-xs sm:text-sm tabular-nums">
+                <span className="text-[#FFE29A] font-extrabold text-xs sm:text-sm tabular-nums whitespace-nowrap">
                   Top 3 Treble: {group.totalOdds}x
                 </span>
               </div>
@@ -1155,7 +1195,7 @@ export function DailyFreeTipsPage({
                             ) : null}
                           </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
                             {!isEnded && !isLive ? (() => {
                               const remKey = reminderKeyOf(item.leagueCode, item.id);
                               const isReminded = remindedKeys.has(remKey);
@@ -1243,6 +1283,10 @@ export function DailyFreeTipsPage({
           </>
         )}
       </div>
+      <StatusShareCardModal
+        bundle={shareCardBundle}
+        onClose={() => setShareCardBundle(null)}
+      />
     </div>
   );
 }

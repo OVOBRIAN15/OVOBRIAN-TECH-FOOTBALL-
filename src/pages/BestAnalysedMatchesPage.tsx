@@ -124,7 +124,7 @@ export function BestAnalysedMatchesPage({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <SectionHeading title="BEST MATCHES" />
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {siteContent.betSlipEnabled ? (
             <button
               type="button"

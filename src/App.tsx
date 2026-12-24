@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
-import { BellRing, Cloud, Lock, Wrench, X } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { BellRing, Cloud, Loader2, Lock, Wrench, X } from 'lucide-react';
 import { AppUpdateBanner } from './components/AppUpdateBanner';
 import { BetSlipDrawer } from './components/BetSlipDrawer';
 import { DrawerMenu } from './components/DrawerMenu';
 import { FirstSignInWelcomeModal } from './components/FirstSignInWelcomeModal';
 import { FloatingTelegramButton } from './components/FloatingTelegramButton';
 import { GlobalAnnouncementsBanner } from './components/GlobalAnnouncementsBanner';
+import { GoalAlertToast } from './components/GoalAlertToast';
 import { GuestMigrationModal } from './components/GuestMigrationModal';
 import { Header } from './components/Header';
 import { HomeScreen } from './components/HomeScreen';
@@ -18,28 +19,84 @@ import { VipRenewalBanner } from './components/VipRenewalBanner';
 import { useAppAuth } from './context/AppAuthContext';
 import { useAppPublicConfig } from './context/AppPublicConfigContext';
 import { HOME_SECTIONS } from './data/homeSections';
-import { AccountPage } from './pages/AccountPage';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
-import { AppDownloadsSupportPage } from './pages/AppDownloadsSupportPage';
-import { AssistantPage } from './pages/AssistantPage';
-import { BestAnalysedMatchesPage } from './pages/BestAnalysedMatchesPage';
-import { ContactPage } from './pages/ContactPage';
-import { DailyFreeTipsPage } from './pages/DailyFreeTipsPage';
-import { FaqPage } from './pages/FaqPage';
-import { FeedbackPage } from './pages/FeedbackPage';
-import { FixedCsVipPage } from './pages/FixedCsVipPage';
-import { LiveTrackerPage } from './pages/LiveTrackerPage';
-import { MatchCenterPage } from './pages/MatchCenterPage';
-import { MatchStatisticsPage } from './pages/MatchStatisticsPage';
-import { ModelAccuracyDashboardPage } from './pages/ModelAccuracyDashboardPage';
-import { PrivacyPage } from './pages/PrivacyPage';
-import { ReferralLeaderboardPage } from './pages/ReferralLeaderboardPage';
-import { RolloverChallengePage } from './pages/RolloverChallengePage';
-import { TicketBuilderPage } from './pages/TicketBuilderPage';
-import { TipsterLeaderboardPage } from './pages/TipsterLeaderboardPage';
-import { VipCheckoutPage } from './pages/VipCheckoutPage';
-import { WinningHistoryPage } from './pages/WinningHistoryPage';
 import type { FootballMatch, PageRoute, TipCategory } from './types/football';
+
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })),
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
+);
+const AppDownloadsSupportPage = lazy(() =>
+  import('./pages/AppDownloadsSupportPage').then((m) => ({ default: m.AppDownloadsSupportPage })),
+);
+const AssistantPage = lazy(() =>
+  import('./pages/AssistantPage').then((m) => ({ default: m.AssistantPage })),
+);
+const BestAnalysedMatchesPage = lazy(() =>
+  import('./pages/BestAnalysedMatchesPage').then((m) => ({ default: m.BestAnalysedMatchesPage })),
+);
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((m) => ({ default: m.ContactPage })),
+);
+const DailyFreeTipsPage = lazy(() =>
+  import('./pages/DailyFreeTipsPage').then((m) => ({ default: m.DailyFreeTipsPage })),
+);
+const FaqPage = lazy(() =>
+  import('./pages/FaqPage').then((m) => ({ default: m.FaqPage })),
+);
+const FeedbackPage = lazy(() =>
+  import('./pages/FeedbackPage').then((m) => ({ default: m.FeedbackPage })),
+);
+const FixedCsVipPage = lazy(() =>
+  import('./pages/FixedCsVipPage').then((m) => ({ default: m.FixedCsVipPage })),
+);
+const LiveTrackerPage = lazy(() =>
+  import('./pages/LiveTrackerPage').then((m) => ({ default: m.LiveTrackerPage })),
+);
+const MatchCenterPage = lazy(() =>
+  import('./pages/MatchCenterPage').then((m) => ({ default: m.MatchCenterPage })),
+);
+const MatchStatisticsPage = lazy(() =>
+  import('./pages/MatchStatisticsPage').then((m) => ({ default: m.MatchStatisticsPage })),
+);
+const ModelAccuracyDashboardPage = lazy(() =>
+  import('./pages/ModelAccuracyDashboardPage').then((m) => ({
+    default: m.ModelAccuracyDashboardPage,
+  })),
+);
+const PrivacyPage = lazy(() =>
+  import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })),
+);
+const ReferralLeaderboardPage = lazy(() =>
+  import('./pages/ReferralLeaderboardPage').then((m) => ({ default: m.ReferralLeaderboardPage })),
+);
+const RolloverChallengePage = lazy(() =>
+  import('./pages/RolloverChallengePage').then((m) => ({ default: m.RolloverChallengePage })),
+);
+const TicketBuilderPage = lazy(() =>
+  import('./pages/TicketBuilderPage').then((m) => ({ default: m.TicketBuilderPage })),
+);
+const TipsterLeaderboardPage = lazy(() =>
+  import('./pages/TipsterLeaderboardPage').then((m) => ({ default: m.TipsterLeaderboardPage })),
+);
+const VipCheckoutPage = lazy(() =>
+  import('./pages/VipCheckoutPage').then((m) => ({ default: m.VipCheckoutPage })),
+);
+const WinningHistoryPage = lazy(() =>
+  import('./pages/WinningHistoryPage').then((m) => ({ default: m.WinningHistoryPage })),
+);
+
+function PageLoadingFallback() {
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center py-20 gap-3 text-[#DDAA18]">
+      <Loader2 className="w-7 h-7 animate-spin" />
+      <span className="text-xs font-extrabold uppercase tracking-wider text-white/70">
+        Loading...
+      </span>
+    </div>
+  );
+}
 
 const EXTRA_TITLES: Partial<Record<PageRoute, string>> = {
   'best-matches': 'Best Analysed Matches',
@@ -183,6 +240,19 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  useEffect(() => {
+    const onNativeNav = (ev: Event) => {
+      const target = (ev as CustomEvent<{ route?: string }>)?.detail?.route as PageRoute | undefined;
+      if (target && VALID_APP_ROUTES.has(target)) {
+        setSelectedMatch(null);
+        setRoute(target);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('ovobrian-navigate', onNativeNav);
+    return () => window.removeEventListener('ovobrian-navigate', onNativeNav);
+  }, []);
+
   const handleOpenStats = (match: FootballMatch) => {
     setSelectedMatch(match);
   };
@@ -216,7 +286,7 @@ export default function App() {
     route !== 'admin';
 
   return (
-    <div className="app-root-shell min-h-screen bg-[#080808] text-white flex flex-col pb-16 md:pb-0">
+    <div className="app-root-shell min-h-screen w-full max-w-full overflow-x-clip bg-[#080808] text-white flex flex-col pb-16 md:pb-0">
       <Header
         isHome={isHome}
         title={headerTitle}
@@ -256,6 +326,13 @@ export default function App() {
         onOpenAccount={() => {
           setSelectedMatch(null);
           handleNavigate('account');
+        }}
+      />
+
+      <GoalAlertToast
+        onNavigate={(next) => {
+          setSelectedMatch(null);
+          handleNavigate(next);
         }}
       />
 
@@ -341,11 +418,13 @@ export default function App() {
             variant="sticky-bar"
             onExtend={() => handleNavigate('vip-checkout')}
           />
-          <FixedCsVipPage
-            refreshToken={refreshToken}
-            onInspectMatch={handleOpenStats}
-            onOpenCheckout={() => handleNavigate('vip-checkout')}
-          />
+          <Suspense fallback={<PageLoadingFallback />}>
+            <FixedCsVipPage
+              refreshToken={refreshToken}
+              onInspectMatch={handleOpenStats}
+              onOpenCheckout={() => handleNavigate('vip-checkout')}
+            />
+          </Suspense>
         </>
       ) : isGreenTipsScreen ? (
         <>
@@ -355,21 +434,24 @@ export default function App() {
               onExtend={() => handleNavigate('vip-checkout')}
             />
           ) : null}
-          <DailyFreeTipsPage
-            key={vipMeta?.category ?? 'daily-free-tips'}
-            refreshToken={refreshToken}
-            onInspectMatch={handleOpenStats}
-            onOpenLiveTracker={() => handleNavigate('live-tracker')}
-            onOpenTipsters={() => handleNavigate('tipster-leaderboard')}
-            onOpenTicketBuilder={() => handleNavigate('ticket-builder')}
-            onOpenCheckout={() => handleNavigate('vip-checkout')}
-            category={vipMeta?.category ?? 'daily-free-tips'}
-            tagLabel={vipMeta?.tagLabel ?? 'Free Tip'}
-            rightLabel={vipMeta?.rightLabel ?? 'FREE TIPS'}
-          />
+          <Suspense fallback={<PageLoadingFallback />}>
+            <DailyFreeTipsPage
+              key={vipMeta?.category ?? 'daily-free-tips'}
+              refreshToken={refreshToken}
+              onInspectMatch={handleOpenStats}
+              onOpenLiveTracker={() => handleNavigate('live-tracker')}
+              onOpenTipsters={() => handleNavigate('tipster-leaderboard')}
+              onOpenTicketBuilder={() => handleNavigate('ticket-builder')}
+              onOpenCheckout={() => handleNavigate('vip-checkout')}
+              category={vipMeta?.category ?? 'daily-free-tips'}
+              tagLabel={vipMeta?.tagLabel ?? 'Free Tip'}
+              rightLabel={vipMeta?.rightLabel ?? 'FREE TIPS'}
+            />
+          </Suspense>
         </>
       ) : (
         <main className="max-w-5xl w-full mx-auto px-3.5 sm:px-6 pt-3 pb-28 flex-1">
+          <Suspense fallback={<PageLoadingFallback />}>
           {route !== 'admin' ? <GlobalAnnouncementsBanner compact /> : null}
           {route !== 'admin' && route !== 'account' && route !== 'vip-checkout' ? (
             <VipRenewalBanner
@@ -508,6 +590,7 @@ export default function App() {
           {!selectedMatch && route === 'admin' ? (
             <AdminDashboardPage onNavigate={handleNavigate} />
           ) : null}
+          </Suspense>
         </main>
       )}
 

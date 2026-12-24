@@ -202,29 +202,53 @@ export function buildUgandaTicketText(params: {
   title?: string;
 }): string {
   const { bookmaker, legs, totalOdds, stake, appSlipCode, officialBookmakerCode, title } = params;
-  const lines: string[] = [
-    `OVOBRIAN TECH FOOTBALL · ${bookmaker.name.toUpperCase()}`,
-  ];
-  if (title) lines.push(`Ticket: ${title}`);
-  if (officialBookmakerCode) {
-    lines.push(`${bookmaker.shortName} Booking Code: ${officialBookmakerCode}`);
-  }
-  if (appSlipCode) {
-    lines.push(`Ovobrian App Slip Code: ${appSlipCode}`);
-  }
-  lines.push(`Games (${legs.length}):`);
-  legs.forEach((leg, idx) => {
+  const divider = '━━━━━━━━━━━━━━━━';
+  const bold = (val: string | number) => {
+    const clean = String(val).replace(/\*/g, '').trim();
+    return clean ? `*${clean}*` : '';
+  };
+
+  const headerLines: string[] = [
+    `⚽ ${bold('OVOBRIAN TECH FOOTBALL')}`,
+    `🎫 ${bold(`${bookmaker.name.toUpperCase()} BET SLIP`)}`,
+    title ? `📌 ${bold(title)}` : '',
+    officialBookmakerCode ? `🔑 ${bookmaker.shortName} Code: ${bold(officialBookmakerCode)}` : '',
+    appSlipCode ? `📋 App Slip Code: ${bold(appSlipCode)}` : '',
+    divider,
+  ].filter(Boolean);
+
+  const legBlocks = legs.map((leg, idx) => {
     const mapped = formatMarketForUgandaBookmaker(bookmaker.id, leg.tip);
-    lines.push(
-      `${idx + 1}. ${leg.homeName} vs ${leg.awayName} -> ${mapped} @ ${leg.odd}`,
-    );
+    const fixture = `${leg.homeName} vs ${leg.awayName}`;
+    return [
+      bold(`${idx + 1}. ${fixture}`),
+      `🎯 Pick: ${bold(mapped)}  |  Odd: ${bold(leg.odd)}`,
+    ].join('\n');
   });
-  lines.push(`Total Odds: ${totalOdds}x`);
+
+  const footerLines: string[] = [
+    divider,
+    `📊 Total Games: ${bold(legs.length)}  |  Total Odds: ${bold(`${totalOdds}x`)}`,
+  ];
+
   if (stake && stake > 0) {
     const numOdds = Number.parseFloat(totalOdds);
-    const est = Number.isFinite(numOdds) ? (stake * numOdds).toFixed(0) : '';
-    if (est) lines.push(`Stake: ${stake} ${bookmaker.currency} | Est. Payout: ${est} ${bookmaker.currency}`);
+    const est = Number.isFinite(numOdds) ? Math.round(stake * numOdds).toLocaleString() : '';
+    if (est) {
+      footerLines.push(
+        `💰 Stake: ${bold(`${Math.round(stake).toLocaleString()} ${bookmaker.currency}`)}`,
+        `🏆 Est. Payout: ${bold(`${est} ${bookmaker.currency}`)}`,
+      );
+    }
   }
-  lines.push(`Play at: ${bookmaker.url}`);
-  return lines.join('\n');
+
+  footerLines.push(`🔗 Play at: ${bookmaker.url}`);
+
+  return [
+    headerLines.join('\n'),
+    '',
+    legBlocks.join('\n\n'),
+    '',
+    footerLines.join('\n'),
+  ].join('\n');
 }

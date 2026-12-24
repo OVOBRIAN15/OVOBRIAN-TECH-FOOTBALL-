@@ -33,6 +33,21 @@ export function buildWhatsAppUrl(
   return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }
 
+const WA_DIVIDER = '━━━━━━━━━━━━━━━━';
+
+export function waBold(value: string | number | null | undefined): string {
+  const clean = String(value ?? '').replace(/\*/g, '').trim();
+  return clean ? `*${clean}*` : '';
+}
+
+function cleanMatchTeam(team: { shortName?: string; name?: string } | undefined): string {
+  return String(team?.shortName || team?.name || 'TBD').trim();
+}
+
+function cleanTipLabel(tip: string | null | undefined): string {
+  return String(tip || 'Value Pick').replace(/^TIP:\s*/i, '').trim();
+}
+
 export function buildApprovalReceiptWhatsAppText(params: {
   userName: string;
   planLabel: string;
@@ -45,31 +60,34 @@ export function buildApprovalReceiptWhatsAppText(params: {
 }): string {
   const networkLabel = params.network === 'airtel' ? 'Airtel Money' : 'MTN MoMo';
   const expiryLine = params.expiresAtIso
-    ? `Active Until: ${new Date(params.expiresAtIso).toLocaleString()}`
-    : 'Access: Lifetime (Never expires)';
+    ? `⏳ Valid Until: ${waBold(new Date(params.expiresAtIso).toLocaleString())}`
+    : `⏳ Access: ${waBold('Lifetime (Never expires)')}`;
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
       : '';
 
   return [
-    `*${APP_CONFIG.brandName}* — Payment Receipt`,
+    `⚽ ${waBold(APP_CONFIG.brandName)}`,
+    `✅ ${waBold('VIP PAYMENT RECEIPT')}`,
+    WA_DIVIDER,
     '',
-    `Hello ${params.userName},`,
-    `Your Mobile Money payment has been verified and your *${params.planLabel}* is now ACTIVE! All 6 VIP rooms are unlocked.`,
+    `Hello ${waBold(params.userName)},`,
+    `Your Mobile Money payment has been verified and your ${waBold(params.planLabel)} is now *ACTIVE*! All 6 VIP rooms are unlocked.`,
     '',
-    `• Pass: ${params.planLabel}`,
-    `• Amount: UGX ${Math.round(params.amountUgx).toLocaleString()} (${networkLabel})`,
-    `• Ref / Tx ID: ${params.transactionId}`,
-    `• ${expiryLine}`,
+    `🎫 Pass: ${waBold(params.planLabel)}`,
+    `💰 Amount: ${waBold(`UGX ${Math.round(params.amountUgx).toLocaleString()}`)} (${networkLabel})`,
+    `🧾 Ref / Tx ID: ${waBold(params.transactionId)}`,
+    expiryLine,
     params.rewardedReferrerName && params.rewardedBonusDays
-      ? `• Referral Bonus: +${params.rewardedBonusDays} VIP day(s) credited to ${params.rewardedReferrerName}`
+      ? `🎁 Referral Bonus: ${waBold(`+${params.rewardedBonusDays} VIP day(s)`)} credited to ${waBold(params.rewardedReferrerName)}`
       : '',
     '',
-    origin ? `Open App: ${origin}` : '',
-    'Thank you for upgrading with OVOBRIAN TECH FOOTBALL!',
+    WA_DIVIDER,
+    origin ? `📲 Open App: ${origin}` : '',
+    `_Thank you for upgrading with ${APP_CONFIG.brandName}!_`,
   ]
-    .filter((line) => line !== null && line !== undefined)
+    .filter((line) => line !== '')
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -88,18 +106,21 @@ export function buildRenewalNudgeWhatsAppText(params: {
       ? window.location.origin
       : '';
   return [
-    `*${APP_CONFIG.brandName}* — VIP Renewal Reminder`,
+    `⚽ ${waBold(APP_CONFIG.brandName)}`,
+    `⏰ ${waBold('VIP RENEWAL REMINDER')}`,
+    WA_DIVIDER,
     '',
-    `Hello ${params.userName},`,
-    `Your All-Access VIP pass has *${params.remainingText}*.`,
-    'Renew early on your Account page to keep all 6 VIP rooms unlocked with zero interruption:',
+    `Hello ${waBold(params.userName)},`,
+    `Your All-Access VIP pass has ${waBold(params.remainingText)}.`,
+    'Renew early from your Account page to keep all 6 VIP rooms unlocked with zero interruption:',
     '',
-    `• Daily (24h): UGX ${params.vipDailyUgx.toLocaleString()}`,
-    `• Weekly (7d): UGX ${params.vipWeeklyUgx.toLocaleString()}`,
-    `• Monthly (30d): UGX ${params.vipMonthlyUgx.toLocaleString()}`,
-    `• Lifetime (Forever): UGX ${params.vipLifetimeUgx.toLocaleString()}`,
+    `• Daily (24h): ${waBold(`UGX ${params.vipDailyUgx.toLocaleString()}`)}`,
+    `• Weekly (7d): ${waBold(`UGX ${params.vipWeeklyUgx.toLocaleString()}`)}`,
+    `• Monthly (30d): ${waBold(`UGX ${params.vipMonthlyUgx.toLocaleString()}`)}`,
+    `• Lifetime (Forever): ${waBold(`UGX ${params.vipLifetimeUgx.toLocaleString()}`)}`,
     '',
-    origin ? `Renew here: ${origin}` : '',
+    WA_DIVIDER,
+    origin ? `📲 Renew here: ${origin}` : '',
   ]
     .filter(Boolean)
     .join('\n')
@@ -119,22 +140,30 @@ export function buildWelcomeWhatsAppText(params: {
       ? window.location.origin
       : '';
   return [
-    `Welcome to *${APP_CONFIG.brandName}*, ${params.userName}!`,
+    `⚽ ${waBold(`Welcome to ${APP_CONFIG.brandName}, ${params.userName}!`)}`,
+    WA_DIVIDER,
     '',
     'Your account is ready with daily football tips, live match tracking, and cloud backup across devices.',
     params.referralCode
-      ? `Your Invite Code: *${params.referralCode}* (share it to earn bonus VIP days when friends upgrade!).`
+      ? APP_CONFIG.freeAccessMode
+        ? `🎁 Your Invite Code: ${waBold(params.referralCode)} _(invite friends to join free!)_`
+        : `🎁 Your Invite Code: ${waBold(params.referralCode)} _(share it to earn bonus VIP days when friends upgrade!)_`
       : '',
+    ...(!APP_CONFIG.freeAccessMode
+      ? [
+          '',
+          `👑 ${waBold('ALL-ACCESS VIP PASSES (6 ROOMS)')}`,
+          `• Daily (24h): ${waBold(`UGX ${params.vipDailyUgx.toLocaleString()}`)}`,
+          `• Weekly (7d): ${waBold(`UGX ${params.vipWeeklyUgx.toLocaleString()}`)}`,
+          `• Monthly (30d): ${waBold(`UGX ${params.vipMonthlyUgx.toLocaleString()}`)}`,
+          `• Lifetime (Forever): ${waBold(`UGX ${params.vipLifetimeUgx.toLocaleString()}`)}`,
+        ]
+      : []),
     '',
-    'All-Access VIP Passes (all 6 VIP rooms):',
-    `• Daily (24h): UGX ${params.vipDailyUgx.toLocaleString()}`,
-    `• Weekly (7d): UGX ${params.vipWeeklyUgx.toLocaleString()}`,
-    `• Monthly (30d): UGX ${params.vipMonthlyUgx.toLocaleString()}`,
-    `• Lifetime (Forever): UGX ${params.vipLifetimeUgx.toLocaleString()}`,
-    '',
-    origin ? `Open App: ${origin}` : '',
+    WA_DIVIDER,
+    origin ? `📲 Open App: ${origin}` : '',
   ]
-    .filter(Boolean)
+    .filter((line) => line !== '')
     .join('\n')
     .trim();
 }
@@ -159,31 +188,48 @@ export function buildDailyTipsBroadcastText(params: {
       ? window.location.origin
       : '';
 
-  const lines = pool.map((m, idx) => {
+  const pickBlocks = pool.map((m, idx) => {
     const dt = new Date(m.date);
     const timeStr = Number.isNaN(dt.getTime())
-      ? '--:--'
+      ? ''
       : dt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
-    const tip = String(m.prediction?.tip || 'Value Pick').replace(/^TIP:\s*/i, '');
-    const odd = m.prediction?.odd ? ` @ ${m.prediction.odd}` : '';
+    const fixture = `${cleanMatchTeam(m.home.team)} vs ${cleanMatchTeam(m.away.team)}`;
+    const tip = cleanTipLabel(m.prediction?.tip);
+    const odd = m.prediction?.odd ? `  |  Odd: ${waBold(m.prediction.odd)}` : '';
     const conf =
-      typeof m.prediction?.confidence === 'number' ? ` (${m.prediction.confidence}%)` : '';
-    return `${idx + 1}. ${m.home.team.shortName} vs ${m.away.team.shortName} (${timeStr})\n   Pick: *${tip}*${odd}${conf}`;
+      typeof m.prediction?.confidence === 'number' ? `  |  ${Math.round(m.prediction.confidence)}%` : '';
+    const headerLine = `${waBold(`${idx + 1}. ${fixture}`)}${timeStr ? `  •  ${timeStr}` : ''}`;
+    const leagueLine = m.leagueName ? `🏆 ${m.leagueName}` : '';
+    const pickLine = `🎯 Pick: ${waBold(tip)}${odd}${conf}`;
+
+    return [headerLine, leagueLine, pickLine].filter(Boolean).join('\n');
   });
 
+  const roomLabel = APP_CONFIG.freeAccessMode
+    ? 'FREE MATCHDAY TIPS'
+    : params.isVipRoom
+      ? 'VIP BROADCAST'
+      : 'DAILY FREE TIPS';
+  const closingNote = APP_CONFIG.freeAccessMode
+    ? '⚽ _All tips and prediction rooms are currently open free inside the app._'
+    : params.isVipRoom
+      ? '_Exclusive VIP Picks — please do not share outside our channel._'
+      : '👑 _Want all 6 VIP rooms unlocked? Check Daily, Weekly, Monthly & Lifetime passes inside the app._';
+
   return [
-    `*${APP_CONFIG.brandName}*`,
-    `${params.isVipRoom ? 'VIP BROADCAST' : 'DAILY FREE TIPS'} — ${params.title}`,
-    `Date: ${dateLabel}`,
+    `⚽ ${waBold(APP_CONFIG.brandName)}`,
+    `${!APP_CONFIG.freeAccessMode && params.isVipRoom ? '👑' : '🔥'} ${waBold(`${roomLabel} • ${params.title.toUpperCase()}`)}`,
+    `📅 ${dateLabel}  •  ${pool.length} Pick${pool.length === 1 ? '' : 's'}`,
+    WA_DIVIDER,
     '',
-    ...lines,
+    pickBlocks.join('\n\n'),
     '',
-    params.isVipRoom
-      ? 'Exclusive VIP Picks — please do not redistribute outside our channel.'
-      : 'Want all 6 VIP rooms unlocked? Check our Daily, Weekly, Monthly & Lifetime passes inside the app!',
-    origin ? `Open App: ${origin}` : '',
+    WA_DIVIDER,
+    closingNote,
+    origin ? `📲 Open App: ${origin}` : '',
   ]
-    .filter(Boolean)
+    .filter((line) => line !== undefined)
     .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

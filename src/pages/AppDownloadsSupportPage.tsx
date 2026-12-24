@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  BellRing,
   CheckCircle2,
   Download,
   MessageCircle,
@@ -13,6 +14,7 @@ import { PWAInstallButton } from '../components/PWAInstallButton';
 import { SectionHeading } from '../components/SectionHeading';
 import { APP_CONFIG } from '../config/appConfig';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
+import { useGoalAlerts } from '../context/GoalAlertContext';
 import type { PageRoute } from '../types/football';
 import {
   fetchLatestGitHubRelease,
@@ -28,6 +30,7 @@ export function AppDownloadsSupportPage({
   onNavigate,
 }: AppDownloadsSupportPageProps) {
   const { settings, siteContent } = useAppPublicConfig();
+  const { nativePushStatus, nativePushDetail, requestNativeAndroidPush } = useGoalAlerts();
   const [updateCheckStatus, setUpdateCheckStatus] = useState<
     'idle' | 'checking' | 'latest' | 'available' | 'error'
   >('idle');
@@ -97,13 +100,13 @@ export function AppDownloadsSupportPage({
             href={latestRelease?.downloadUrl || APP_CONFIG.apkLatestDownloadUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 bg-[#141414] border border-[#DDAA18]/65 hover:border-[#DDAA18] hover:bg-[#1e1e1e] text-[#DDAA18] font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-colors"
+            className="w-full min-h-[48px] px-3 sm:px-4 py-2.5 rounded-xl flex items-center justify-between gap-2 bg-[#141414] border border-[#DDAA18]/65 hover:border-[#DDAA18] hover:bg-[#1e1e1e] text-[#DDAA18] font-extrabold text-[11px] sm:text-sm uppercase tracking-wide transition-colors"
           >
-            <span className="inline-flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center gap-2 min-w-0">
               <Download className="w-4 h-4 shrink-0" />
-              <span>Download Android APK</span>
+              <span className="whitespace-nowrap">Download Android APK</span>
             </span>
-            <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#DDAA18]/15 border border-[#DDAA18]/40 text-[#DDAA18] shrink-0 tabular-nums">
+            <span className="text-[10px] sm:text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#DDAA18]/15 border border-[#DDAA18]/40 text-[#DDAA18] shrink-0 tabular-nums">
               v{latestRelease?.version || APP_CONFIG.appVersion}
             </span>
           </a>
@@ -146,6 +149,37 @@ export function AppDownloadsSupportPage({
               </span>
             </button>
           )}
+          {nativePushStatus !== 'web' ? (
+            <div className="bg-[#141414] border border-[#42B874]/45 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold text-[#42B874] uppercase inline-flex items-center gap-1.5">
+                  <BellRing className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Android Goal Push:{' '}
+                    {nativePushStatus === 'registered'
+                      ? 'Active'
+                      : nativePushStatus === 'registering'
+                        ? 'Connecting...'
+                        : 'Needs Setup'}
+                  </span>
+                </p>
+                {nativePushDetail ? (
+                  <p className="text-[10px] text-white/65 leading-snug mt-0.5">
+                    {nativePushDetail}
+                  </p>
+                ) : null}
+              </div>
+              {nativePushStatus !== 'registered' && nativePushStatus !== 'registering' ? (
+                <button
+                  type="button"
+                  onClick={() => void requestNativeAndroidPush()}
+                  className="px-2.5 py-1 rounded-lg bg-[#DDAA18] text-[#080808] text-[10px] font-extrabold uppercase shrink-0 cursor-pointer"
+                >
+                  Enable
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </section>
 

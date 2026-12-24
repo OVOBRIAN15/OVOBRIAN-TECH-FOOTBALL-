@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SectionHeading } from '../components/SectionHeading';
+import { APP_CONFIG } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
 import { useAppPublicConfig } from '../context/AppPublicConfigContext';
 import {
@@ -77,7 +78,21 @@ export function ReferralLeaderboardPage({ onNavigate }: ReferralLeaderboardPageP
   const inviteUrl =
     user && vipStatus?.referralCode
       ? `https://wa.me/?text=${encodeURIComponent(
-          `Join me on OVOBRIAN TECH FOOTBALL! Use my referral code ${vipStatus.referralCode} when upgrading to All-Access VIP: ${window.location.origin}/?ref=${vipStatus.referralCode}`,
+          [
+            '⚽ *OVOBRIAN TECH FOOTBALL*',
+            APP_CONFIG.freeAccessMode
+              ? '🔥 *JOIN ME FOR FREE FOOTBALL TIPS*'
+              : '👑 *JOIN ME FOR DAILY TIPS & VIP PICKS*',
+            '━━━━━━━━━━━━━━━━',
+            '',
+            APP_CONFIG.freeAccessMode
+              ? 'Get daily football predictions, live scores, and correct score insights completely free.'
+              : 'Get daily football predictions, live scores, and access to all 6 VIP rooms.',
+            `🎁 Use my referral code: *${vipStatus.referralCode}*`,
+            '',
+            '━━━━━━━━━━━━━━━━',
+            `📲 Join here: ${window.location.origin}/?ref=${vipStatus.referralCode}`,
+          ].join('\n'),
         )}`
       : '';
 
@@ -110,7 +125,9 @@ export function ReferralLeaderboardPage({ onNavigate }: ReferralLeaderboardPageP
               +{settings.referralBonusDays} VIP Day{settings.referralBonusDays === 1 ? '' : 's'}
             </p>
             <p className="text-[11px] text-white/65 mt-0.5">
-              Credited when their Mobile Money VIP upgrade is approved.
+              {APP_CONFIG.freeAccessMode
+                ? 'All rooms are currently unlocked free for everyone. Invite friends to grow the leaderboard.'
+                : 'Credited when their Mobile Money VIP upgrade is approved.'}
             </p>
           </div>
           {MILESTONES.map((m) => (

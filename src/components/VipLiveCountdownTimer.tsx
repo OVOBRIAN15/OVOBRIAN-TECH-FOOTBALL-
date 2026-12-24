@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Clock, Crown, Infinity as InfinityIcon } from 'lucide-react';
+import { APP_CONFIG } from '../config/appConfig';
 import { useAppAuth } from '../context/AppAuthContext';
 import { computeVipCountdownParts } from '../services/cloudSyncService';
 
@@ -13,7 +14,7 @@ export function VipLiveCountdownTimer({ variant, onExtend }: VipLiveCountdownTim
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const expiresAtIso = vipStatus?.vipExpiresAtIso || '';
-  const isActive = Boolean(user && !isAdmin && vipStatus?.vipGranted);
+  const isActive = !APP_CONFIG.freeAccessMode && Boolean(user && !isAdmin && vipStatus?.vipGranted);
   const isLifetime = isActive && !expiresAtIso.trim();
 
   useEffect(() => {
@@ -68,9 +69,10 @@ export function VipLiveCountdownTimer({ variant, onExtend }: VipLiveCountdownTim
 
         <div className="flex items-center gap-2 shrink-0">
           {parts.isLifetime ? (
-            <span className="font-extrabold text-[11px] sm:text-xs text-[#DDAA18] inline-flex items-center gap-1">
-              <Crown className="w-3.5 h-3.5" />
-              <span>Lifetime · Never expires</span>
+            <span className="font-extrabold text-[11px] sm:text-xs text-[#DDAA18] inline-flex items-center gap-1 whitespace-nowrap">
+              <Crown className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Lifetime</span>
+              <span className="hidden sm:inline">Lifetime · Never expires</span>
             </span>
           ) : (
             <span className="font-mono font-extrabold text-[11px] sm:text-xs tabular-nums tracking-wide">

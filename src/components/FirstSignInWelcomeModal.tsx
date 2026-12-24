@@ -128,7 +128,9 @@ export function FirstSignInWelcomeModal({ onOpenAccount }: FirstSignInWelcomeMod
               </p>
               <p className="text-sm font-mono font-extrabold text-white mt-0.5">{refCode}</p>
               <p className="text-[10px] text-white/60">
-                Share with friends to earn +{settings.referralBonusDays} bonus VIP day{settings.referralBonusDays === 1 ? '' : 's'} per upgrade.
+                {APP_CONFIG.freeAccessMode
+                  ? 'Invite friends to join OVOBRIAN TECH FOOTBALL for free.'
+                  : `Share with friends to earn +${settings.referralBonusDays} bonus VIP day${settings.referralBonusDays === 1 ? '' : 's'} per upgrade.`}
               </p>
             </div>
             <button
@@ -142,17 +144,19 @@ export function FirstSignInWelcomeModal({ onOpenAccount }: FirstSignInWelcomeMod
           </div>
         ) : null}
 
-        <div className="bg-[#080808] border border-[#DDAA18]/40 rounded-xl p-3 space-y-1.5">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#DDAA18]">
-            All-Access VIP Passes (All 6 Rooms)
-          </p>
-          <div className="grid grid-cols-2 gap-1.5 text-[11px] tabular-nums">
-            <span className="text-white/80">Daily (24h): <strong className="text-white">UGX {settings.vipDailyUgx.toLocaleString()}</strong></span>
-            <span className="text-white/80">Weekly (7d): <strong className="text-white">UGX {settings.vipWeeklyUgx.toLocaleString()}</strong></span>
-            <span className="text-white/80">Monthly (30d): <strong className="text-white">UGX {settings.vipMonthlyUgx.toLocaleString()}</strong></span>
-            <span className="text-white/80">Lifetime: <strong className="text-[#DDAA18]">UGX {settings.vipLifetimeUgx.toLocaleString()}</strong></span>
+        {!APP_CONFIG.freeAccessMode ? (
+          <div className="bg-[#080808] border border-[#DDAA18]/40 rounded-xl p-3 space-y-1.5">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#DDAA18]">
+              All-Access VIP Passes (All 6 Rooms)
+            </p>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px] tabular-nums">
+              <span className="text-white/80">Daily (24h): <strong className="text-white">UGX {settings.vipDailyUgx.toLocaleString()}</strong></span>
+              <span className="text-white/80">Weekly (7d): <strong className="text-white">UGX {settings.vipWeeklyUgx.toLocaleString()}</strong></span>
+              <span className="text-white/80">Monthly (30d): <strong className="text-white">UGX {settings.vipMonthlyUgx.toLocaleString()}</strong></span>
+              <span className="text-white/80">Lifetime: <strong className="text-[#DDAA18]">UGX {settings.vipLifetimeUgx.toLocaleString()}</strong></span>
+            </div>
           </div>
-        </div>
+        ) : null}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
@@ -163,8 +167,17 @@ export function FirstSignInWelcomeModal({ onOpenAccount }: FirstSignInWelcomeMod
             }}
             className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#DDAA18] text-[#080808] font-extrabold text-xs uppercase inline-flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110"
           >
-            <Crown className="w-4 h-4" />
-            <span>View VIP Passes</span>
+            {APP_CONFIG.freeAccessMode ? (
+              <>
+                <Sparkles className="w-4 h-4" />
+                <span>Start Exploring</span>
+              </>
+            ) : (
+              <>
+                <Crown className="w-4 h-4" />
+                <span>View VIP Passes</span>
+              </>
+            )}
           </button>
 
           <a

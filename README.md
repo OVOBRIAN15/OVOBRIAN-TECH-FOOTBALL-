@@ -45,6 +45,14 @@ How to install:
 3. Open the downloaded file on your Android phone and follow the installation prompts (allow "Install unknown apps" if asked).
 
 Only download releases published from this official repository.
+
+### Build the Android APK from GitHub Actions
+This repository includes a Capacitor configuration (`capacitor.config.ts`) and an automated workflow template (`android-build/build-apk.yml`). To enable automatic APK builds on GitHub without requiring workflow push permissions here, copy `android-build/build-apk.yml` into `.github/workflows/build-apk.yml` directly inside your GitHub repository (via **Add file → Create new file**):
+1. Open the **Actions** tab on GitHub and select **Build Android APK**.
+2. Click **Run workflow** (optionally set a custom `server_url`, `app_version`, and check **publish_release** to update the latest release automatically).
+3. Download the generated `CORRECT.SCORE.V<version>.apk` from the workflow run's **Artifacts** (or from **Releases** when publishing a tag like `v1.0.1`).
+4. Optional: To produce a signed release APK instead of a debug APK, add GitHub repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+
 Development
 This project is actively being developed. Features, interface details, integrations, and compatibility may change between releases.
 Local setup

@@ -4,6 +4,7 @@ import { CollapsibleSection } from '../components/CollapsibleSection';
 import { LeagueSelector } from '../components/LeagueSelector';
 import { SectionHeading } from '../components/SectionHeading';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateFeedback';
+import { StatusShareCardModal } from '../components/StatusShareCardModal';
 import { TeamLogo } from '../components/TeamLogo';
 import { fetchFixtures } from '../services/footballApi';
 import {
@@ -12,6 +13,11 @@ import {
   formatTierWinningSummaryText,
   formatWinningPickWhatsAppText,
 } from '../utils/slipCardExport';
+import {
+  generateRecapWinStatusCard,
+  generateSingleWinStatusCard,
+  type StatusCardBundle,
+} from '../utils/statusShareCards';
 import type { FootballMatch } from '../types/football';
 
 interface WinningHistoryPageProps {
@@ -61,6 +67,7 @@ export function WinningHistoryPage({
   const [error, setError] = useState<string | null>(null);
   const [copiedMatchId, setCopiedMatchId] = useState<string | null>(null);
   const [posterCopied, setPosterCopied] = useState(false);
+  const [shareCardBundle, setShareCardBundle] = useState<StatusCardBundle | null>(null);
 
   const loadResults = useCallback(
     (signal?: AbortSignal) => {
@@ -343,7 +350,7 @@ export function WinningHistoryPage({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
           {tierMatches.length > 0 ? (
             <>
               <button
@@ -361,7 +368,7 @@ export function WinningHistoryPage({
                   setPosterCopied(true);
                   window.setTimeout(() => setPosterCopied(false), 1800);
                 }}
-                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#080808] border border-[#42B874]/70 text-[#42B874] font-extrabold text-[10px] uppercase inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#080808] border border-[#42B874]/70 text-[#42B874] font-extrabold text-[10px] uppercase inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 {posterCopied ? (
                   <>
@@ -378,6 +385,25 @@ export function WinningHistoryPage({
               <button
                 type="button"
                 onClick={() =>
+                  setShareCardBundle(
+                    generateRecapWinStatusCard({
+                      tierLabel: activeTierMeta.label,
+                      matches: tierMatches,
+                      wonCount: historySummary.wonCount,
+                      lostCount: historySummary.lostCount,
+                      winRate: historySummary.winRate,
+                      avgWinOdd: historySummary.avgWinOdd,
+                    }),
+                  )
+                }
+                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#25D366] text-[#080808] font-extrabold text-[10px] uppercase inline-flex items-center gap-1 cursor-pointer whitespace-nowrap hover:brightness-110"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Status Card</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
                   downloadTierWinningPosterPng({
                     tierLabel: activeTierMeta.label,
                     matches: tierMatches,
@@ -387,7 +413,7 @@ export function WinningHistoryPage({
                     avgWinOdd: historySummary.avgWinOdd,
                   })
                 }
-                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#DDAA18] text-[#080808] font-extrabold text-[10px] uppercase inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#DDAA18] text-[#080808] font-extrabold text-[10px] uppercase inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Poster PNG</span>
@@ -395,7 +421,7 @@ export function WinningHistoryPage({
             </>
           ) : null}
 
-          <div className="flex items-center gap-1 bg-[#292929] p-1 rounded-xl shrink-0">
+          <div className="flex flex-wrap items-center gap-1 bg-[#292929] p-1 rounded-xl">
           {(
             [
               { id: 'all', label: 'All' },
@@ -829,6 +855,20 @@ export function WinningHistoryPage({
                       onClick={() => {
                         const catLabel =
                           (match.category && CATEGORY_LABELS[match.category]) || 'Match Pick';
+                        setShareCardBundle(generateSingleWinStatusCard(match, catLabel));
+                      }}
+                      title="Share branded WhatsApp Status / Telegram card"
+                      className="min-h-[34px] px-2.5 py-1 rounded-xl bg-[#25D366]/15 border border-[#25D366]/65 text-[#25D366] font-extrabold text-[11px] uppercase inline-flex items-center gap-1 hover:bg-[#25D366]/25 transition cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Status</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const catLabel =
+                          (match.category && CATEGORY_LABELS[match.category]) || 'Match Pick';
                         downloadWinningPickCardPng(match, catLabel);
                       }}
                       title="Download branded PNG result card"
@@ -855,6 +895,10 @@ export function WinningHistoryPage({
           })}
         </div>
       )}
+      <StatusShareCardModal
+        bundle={shareCardBundle}
+        onClose={() => setShareCardBundle(null)}
+      />
     </div>
   );
 }

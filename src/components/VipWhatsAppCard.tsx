@@ -125,7 +125,7 @@ export function VipWhatsAppCard({
     void loadMyRequests();
   }, [loadMyRequests]);
 
-  if (isAdmin) {
+  if (APP_CONFIG.freeAccessMode || isAdmin) {
     return null;
   }
 

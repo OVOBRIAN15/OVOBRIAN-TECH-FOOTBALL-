@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Trophy,
 } from 'lucide-react';
+import { APP_CONFIG } from '../config/appConfig';
 import type { HomeCardItem, HomeIconKey } from '../types/football';
 
 interface FeatureCardProps {
@@ -85,11 +86,12 @@ function renderCardIcon(icon: HomeIconKey) {
 }
 
 export function FeatureCard({ item, onSelect, className = '' }: FeatureCardProps) {
+  const displayBadge = APP_CONFIG.freeAccessMode && item.badge === 'VIP' ? 'FREE' : item.badge;
   return (
     <button
       type="button"
       onClick={() => onSelect(item.id)}
-      aria-label={`${item.title} (${item.badge})`}
+      aria-label={`${item.title} (${displayBadge})`}
       className={`group w-full min-h-[144px] sm:min-h-[172px] bg-[#292929] hover:bg-[#323232] active:scale-[0.97] border-[1.5px] border-[#DDAA18] rounded-[18px] px-1.5 py-2.5 sm:px-4 sm:py-4 flex flex-col items-center justify-between gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DDAA18] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] cursor-pointer ${className}`}
     >
       <div className="w-11 h-11 sm:w-14 sm:h-14 bg-[#DDAA18] rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
@@ -101,7 +103,7 @@ export function FeatureCard({ item, onSelect, className = '' }: FeatureCardProps
       </span>
 
       <span className="bg-[#DDAA18] text-[#080808] font-extrabold text-[9.5px] sm:text-[11px] tracking-wider uppercase px-2.5 sm:px-3.5 py-0.5 rounded-full min-w-[50px] text-center leading-tight whitespace-nowrap">
-        {item.badge}
+        {displayBadge}
       </span>
     </button>
   );

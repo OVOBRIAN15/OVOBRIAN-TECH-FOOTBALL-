@@ -229,7 +229,7 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <a
               href={APP_CONFIG.supportWhatsAppUrl}
               target="_blank"
