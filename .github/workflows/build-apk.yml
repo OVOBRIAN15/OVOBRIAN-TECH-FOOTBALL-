@@ -1,0 +1,181 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Live web app URL wrapped by the APK (blank uses repo var or default)'
+        required: false
+        default: ''
+        type: string
+      app_version:
+        description: 'APK version number, e.g. 1.0.1 (blank uses tag or 1.0.0)'
+        required: false
+        default: ''
+        type: string
+      publish_release:
+        description: 'Publish/update a GitHub Release with this APK'
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Resolve build configuration
+        id: cfg
+        env:
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+          REPO_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
+          INPUT_APP_VERSION: ${{ inputs.app_version }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+        run: |
+          DEFAULT_URL="https://ais-pre-hcyniriwciad3rn42ytahk-248617596319.europe-west2.run.app"
+          if [ -n "$INPUT_SERVER_URL" ]; then
+            SERVER_URL="$INPUT_SERVER_URL"
+          elif [ -n "$REPO_SERVER_URL" ]; then
+            SERVER_URL="$REPO_SERVER_URL"
+          else
+            SERVER_URL="$DEFAULT_URL"
+          fi
+
+          if [ -n "$INPUT_APP_VERSION" ]; then
+            APP_VERSION="${INPUT_APP_VERSION#v}"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            APP_VERSION="${GITHUB_REF_NAME#v}"
+          else
+            APP_VERSION="1.0.${{ github.run_number }}"
+          fi
+
+          SHOULD_RELEASE="false"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] || [ "$INPUT_PUBLISH_RELEASE" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
+            SHOULD_RELEASE="true"
+          fi
+
+          APK_NAME="CORRECT.SCORE.V${APP_VERSION}.apk"
+          echo "server_url=$SERVER_URL" >> "$GITHUB_OUTPUT"
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "should_release=$SHOULD_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "Building $APK_NAME for $SERVER_URL (release=$SHOULD_RELEASE)"
+
+      - name: Accept Android SDK licenses & install API 37
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" || true
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps
+          fi
+
+      - name: Build web app bundle
+        env:
+          VITE_APP_VERSION: ${{ steps.cfg.outputs.app_version }}
+        run: npm run build
+
+      - name: Generate and sync Android project
+        env:
+          CAPACITOR_SERVER_URL: ${{ steps.cfg.outputs.server_url }}
+          APP_VERSION: ${{ steps.cfg.outputs.app_version }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+          node scripts/configure-android.mjs
+
+      - name: Prepare optional signing keystore
+        id: sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "${RUNNER_TEMP}/release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${RUNNER_TEMP}/release.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No release keystore secrets found; building installable debug APK."
+          fi
+
+      - name: Compile Android APK with Gradle
+        env:
+          APP_VERSION: ${{ steps.cfg.outputs.app_version }}
+          CAPACITOR_SERVER_URL: ${{ steps.cfg.outputs.server_url }}
+          APK_NAME: ${{ steps.cfg.outputs.apk_name }}
+          SIGNED: ${{ steps.sign.outputs.signed }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.sign.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x android/gradlew
+          if [ "$SIGNED" = "true" ]; then
+            node scripts/configure-android.mjs
+            (cd android && ./gradlew --no-daemon assembleRelease)
+            SOURCE_APK="android/app/build/outputs/apk/release/app-release.apk"
+          else
+            (cd android && ./gradlew --no-daemon assembleDebug)
+            SOURCE_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          mkdir -p dist-apk
+          cp "$SOURCE_APK" "dist-apk/${APK_NAME}"
+          ls -lh "dist-apk/${APK_NAME}"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.cfg.outputs.apk_name }}
+          path: dist-apk/${{ steps.cfg.outputs.apk_name }}
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: steps.cfg.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.cfg.outputs.app_version }}
+          name: Correct Score v${{ steps.cfg.outputs.app_version }}
+          files: dist-apk/${{ steps.cfg.outputs.apk_name }}
+          make_latest: 'true'
+          generate_release_notes: true
